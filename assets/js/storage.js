@@ -855,6 +855,9 @@ function handleUserLoggedOut(explicitLogout) {
 
     try {
         localStorage.removeItem("kuji_logged_in_hint");
+        if (explicitLogout) {
+            sessionStorage.removeItem("kuji_local_preview");
+        }
     } catch (e) {}
     if (document.documentElement) {
         document.documentElement.classList.remove("auth-hint-logged-in");
@@ -946,10 +949,12 @@ function updateAuthUI(user) {
     if (user) {
         statusElem.textContent = "同期中";
         statusElem.className = "sync-status synced";
+        statusElem.title = user.email ? ("ログイン中: " + user.email) : "";
         btnElem.textContent = "ログアウト";
     } else {
         statusElem.textContent = "未ログイン";
         statusElem.className = "sync-status";
+        statusElem.title = "";
         btnElem.textContent = "ログイン";
     }
 }
@@ -966,8 +971,10 @@ function handleAuthClick() {
         alert("Firebaseの読み込み中です。少し待ってから再度お試しください。");
         return;
     }
-    if (currentUser) {
+    var activeUser = currentUser || (fbAuth ? fbAuth.currentUser : null);
+    if (activeUser) {
         if (confirm("ログアウトしますか？")) {
+            clearAuthPending();
             clearLocalUserData();
             fbAuth.signOut().then(function() {
                 handleUserLoggedOut(true);
@@ -982,6 +989,7 @@ function handleAuthClick() {
         setGateVisibility(false, "Googleアカウントでログイン中...", false);
 
         var provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
 
         fbAuth.signInWithPopup(provider).then(function(result) {
             isPopupAuthInProgress = false;
