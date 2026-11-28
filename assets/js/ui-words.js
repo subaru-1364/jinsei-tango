@@ -133,6 +133,18 @@ function parseWordInputLine(line) {
 
 // ==================== 単語追加モーダル ====================
 
+function setQuickAddBusy(isBusy) {
+    var btn = document.getElementById("quick-add-btn");
+    var input = document.getElementById("quick-add-input");
+    if (btn) {
+        btn.disabled = Boolean(isBusy);
+        btn.textContent = isBusy ? "検索中..." : "追加する";
+    }
+    if (input) {
+        input.disabled = Boolean(isBusy);
+    }
+}
+
 function openWordAddModal(defaultBookId) {
     var modal = document.getElementById("word-add-modal");
     if (!modal) return;
@@ -171,6 +183,7 @@ function openWordAddModal(defaultBookId) {
         input.value = "";
     }
     showQuickAddStatus("", "");
+    setQuickAddBusy(false);
     syncConfirmToggleUI();
 
     modal.style.display = "flex";
@@ -180,6 +193,7 @@ function openWordAddModal(defaultBookId) {
 }
 
 function closeWordAddModal() {
+    setQuickAddBusy(false);
     var modal = document.getElementById("word-add-modal");
     if (modal) modal.style.display = "none";
 }
@@ -265,17 +279,17 @@ function addQuickWord(explicitBookId) {
         : (addedItems.length + "件を追加・保存しました");
 
     if (itemsNeedingAutoMeaning.length > 0) {
+        setQuickAddBusy(true);
         showSaveFeedback(feedbackMsg + "・辞書から意味を検索中...", true);
         showQuickAddStatus("辞書から意味を自動取得しています...", "loading");
         autoFillMeaningsForWords(itemsNeedingAutoMeaning, { includeNotFoundOnConfirm: true });
     } else {
         showSaveFeedback(feedbackMsg);
         showQuickAddStatus(feedbackMsg, "success", 2500);
+        setTimeout(function() {
+            closeWordAddModal();
+        }, 500);
     }
-
-    setTimeout(function() {
-        closeWordAddModal();
-    }, 500);
 }
 
 // ==================== 辞書意味の自動補完・確認モーダル ====================
@@ -311,12 +325,17 @@ function autoFillMeaningsForWords(targetItems, options) {
     });
 
     chain.then(function() {
+        setQuickAddBusy(false);
         if (confirmEnabled) {
             if (confirmQueue.length === 0) {
                 showSaveFeedback("辞書に一致する意味が見つかりませんでした");
                 showQuickAddStatus("辞書に一致する意味が見つかりませんでした", "error", 3500);
+                setTimeout(function() {
+                    closeWordAddModal();
+                }, 800);
                 return;
             }
+            closeWordAddModal();
             openMeaningConfirmQueue(confirmQueue, function(confirmedCount) {
                 saveAllData(false);
                 refreshUI();
@@ -328,6 +347,9 @@ function autoFillMeaningsForWords(targetItems, options) {
             if (foundQueue.length === 0) {
                 showSaveFeedback("辞書に一致する意味が見つかりませんでした");
                 showQuickAddStatus("辞書に一致する意味が見つかりませんでした", "error", 3500);
+                setTimeout(function() {
+                    closeWordAddModal();
+                }, 800);
                 return;
             }
             var filledCount = 0;
@@ -344,8 +366,13 @@ function autoFillMeaningsForWords(targetItems, options) {
             refreshUI();
             var autoMsg = "辞書から " + filledCount + " 件の意味を自動登録しました";
             showSaveFeedback(autoMsg);
-            showQuickAddStatus(autoMsg, "success", 3500);
+            closeWordAddModal();
         }
+    }).catch(function(err) {
+        console.error("Auto meaning fetch error:", err);
+        setQuickAddBusy(false);
+        showSaveFeedback("意味の取得中にエラーが発生しました");
+        showQuickAddStatus("意味の取得中にエラーが発生しました", "error", 3500);
     });
 }
 
