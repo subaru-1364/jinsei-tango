@@ -466,19 +466,84 @@ function cleanWikitextMarkup(str) {
     return s.replace(/\s+/g, " ").trim();
 }
 
+function hasKanjiChar(str) {
+    return /[\u4E00-\u9FFF\u3400-\u4DBF々]/.test(str || "");
+}
+
+function isKanaReading(str) {
+    return /^[ぁ-んァ-ヶー・]{1,25}$/.test((str || "").trim());
+}
+
+function extractReadingFromWiktionaryLine(line) {
+    if (!line) return "";
+    // 1. {{ja-noun|よみ}}, {{ja-verb|よみ}}, {{読み|よみ}}, {{pron|よみ|ja}} 等
+    var tplMatches = line.match(/\{\{([^}]+)\}\}/g);
+    if (tplMatches) {
+        for (var i = 0; i < tplMatches.length; i++) {
+            var inner = tplMatches[i].slice(2, -2);
+            var parts = inner.split("|");
+            var tplName = (parts[0] || "").trim().toLowerCase();
+            if (/^(ja-|読み|pron)/.test(tplName)) {
+                for (var j = 1; j < parts.length; j++) {
+                    var arg = parts[j].replace(/^[a-z0-9_]+=/i, "").replace(/[\[\]]/g, "").trim();
+                    if (isKanaReading(arg)) {
+                        return arg;
+                    }
+                }
+            }
+        }
+    }
+    // 2. * 読み: よみ / * ひらがな: よみ
+    var labelMatch = line.match(/^\*\s*(?:読み|よみ|ひらがな|カタカナ|発音)\s*[:：]\s*(.+)$/);
+    if (labelMatch) {
+        var cleanedLabelVal = cleanWikitextMarkup(labelMatch[1]).split(/[、,・\s/／]/)[0].trim();
+        if (isKanaReading(cleanedLabelVal)) {
+            return cleanedLabelVal;
+        }
+    }
+    // 3. '''見出し語'''（よみ） / '''見出し語''' (よみ)
+    var boldParenMatch = line.match(/^'''[^']+'''\s*[（\(]([^）\)]+)[）\)]/);
+    if (boldParenMatch) {
+        var parenVal = cleanWikitextMarkup(boldParenMatch[1]).split(/[、,・\s]/)[0].trim();
+        if (isKanaReading(parenVal)) {
+            return parenVal;
+        }
+    }
+    return "";
+}
+
 function parseWiktionaryWikitext(wikitext, targetWord) {
     var results = [];
     var readings = [];
+    var wordReading = "";
     var lines = wikitext.split("\n");
     var inMeaningSection = false;
+    var inJapaneseSection = true;
+    var targetHasKanji = hasKanjiChar(targetWord);
 
     for (var i = 0; i < lines.length; i++) {
         var line = lines[i].trim();
         if (!line) continue;
 
+        if (/^==[^=].*==$/.test(line)) {
+            inJapaneseSection = /\{\{ja\}\}|日本語|\{\{L\|ja\}\}/.test(line);
+            inMeaningSection = false;
+            continue;
+        }
+
         if (/^=+.*=+$/.test(line)) {
             inMeaningSection = /意義|意味|名詞|動詞|形容詞|形容動詞|副詞|成句|ことわざ/.test(line);
+            if (inJapaneseSection && targetHasKanji && !wordReading && targetWord.length > 1) {
+                wordReading = extractReadingFromWiktionaryLine(line);
+            }
             continue;
+        }
+
+        if (inJapaneseSection && targetHasKanji && !wordReading && targetWord.length > 1) {
+            var lineReading = extractReadingFromWiktionaryLine(line);
+            if (lineReading) {
+                wordReading = lineReading;
+            }
         }
 
         if (/^\*\s*(音読み|訓読み)\s*[:：]/.test(line)) {
@@ -509,13 +574,30 @@ function parseWiktionaryWikitext(wikitext, targetWord) {
         } else if (results.length === 0) {
             results.push(readingStr);
         }
+    } else if (wordReading && results.length > 0 && targetWord.indexOf(wordReading) === -1) {
+        var prefix = "【" + wordReading + "】 ";
+        for (var k = 0; k < results.length; k++) {
+            if (results[k].indexOf("【") !== 0) {
+                results[k] = prefix + results[k];
+            }
+        }
     }
 
     return results;
 }
 
-function cleanWikipediaSummary(extractText) {
+function cleanWikipediaSummary(extractText, targetWord) {
     if (!extractText) return "";
+    var wikiReading = "";
+    if (hasKanjiChar(targetWord)) {
+        var readingMatch = extractText.match(/^[^（\(]{1,30}[（\(]([^）\)]{1,50})[）\)]/);
+        if (readingMatch) {
+            var firstPart = readingMatch[1].split(/[、,・;:]/)[0].trim();
+            if (isKanaReading(firstPart) && (!targetWord || targetWord.indexOf(firstPart) === -1)) {
+                wikiReading = firstPart;
+            }
+        }
+    }
     var text = extractText.replace(/（[^）]{1,60}）/g, "").replace(/\([^\x29]{1,60}\)/g, "").trim();
     var firstSentence = text.split("。")[0];
     if (!firstSentence) return "";
@@ -524,6 +606,9 @@ function cleanWikipediaSummary(extractText) {
         firstSentence = match[1].trim();
     }
     var result = firstSentence + "。";
+    if (wikiReading) {
+        result = "【" + wikiReading + "】 " + result;
+    }
     if (result.length > 85) {
         result = result.slice(0, 84) + "…";
     }
@@ -627,7 +712,7 @@ function fetchWordMeaningCandidates(word) {
                         })
                         .then(function(summary) {
                             if (summary && summary.extract && summary.type !== "disambiguation") {
-                                var wikiDef = cleanWikipediaSummary(summary.extract);
+                                var wikiDef = cleanWikipediaSummary(summary.extract, cleanW);
                                 addCandidate(wikiDef);
                             }
                         })
