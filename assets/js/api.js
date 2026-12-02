@@ -526,28 +526,28 @@ function parseWiktionaryWikitext(wikitext, targetWord) {
         if (!line) continue;
 
         if (/^==[^=].*==$/.test(line)) {
-            inJapaneseSection = /\{\{ja\}\}|日本語|\{\{L\|ja\}\}/.test(line);
+            inJapaneseSection = /\{\{ja\}\}|日本語|\{\{L\|ja\}\}|\{\{kanji\}\}|漢字|\{\{mul\}\}/.test(line);
             inMeaningSection = false;
             continue;
         }
 
         if (/^=+.*=+$/.test(line)) {
             inMeaningSection = /意義|意味|名詞|動詞|形容詞|形容動詞|副詞|成句|ことわざ/.test(line);
-            if (inJapaneseSection && targetHasKanji && !wordReading && targetWord.length > 1) {
+            if (inJapaneseSection && targetHasKanji && !wordReading) {
                 wordReading = extractReadingFromWiktionaryLine(line);
             }
             continue;
         }
 
-        if (inJapaneseSection && targetHasKanji && !wordReading && targetWord.length > 1) {
+        if (inJapaneseSection && targetHasKanji && !wordReading) {
             var lineReading = extractReadingFromWiktionaryLine(line);
             if (lineReading) {
                 wordReading = lineReading;
             }
         }
 
-        if (/^\*\s*(音読み|訓読み)\s*[:：]/.test(line)) {
-            var rClean = cleanWikitextMarkup(line.replace(/^\*\s*/, ""));
+        if (/^\*+\s*(?:'''|\[\[)?(?:音読み?|訓読み?|字音|字訓)(?:'''|\]\])?\s*[:：]/.test(line)) {
+            var rClean = cleanWikitextMarkup(line.replace(/^\*+\s*/, ""));
             if (rClean && readings.length < 2) {
                 readings.push(rClean);
             }
@@ -569,9 +569,13 @@ function parseWiktionaryWikitext(wikitext, targetWord) {
 
     if (readings.length > 0 && targetWord.length === 1) {
         var readingStr = "【" + readings.join(" / ") + "】";
-        if (results.length > 0 && results[0].indexOf("読み") === -1) {
-            results[0] = readingStr + " " + results[0];
-        } else if (results.length === 0) {
+        if (results.length > 0) {
+            for (var r = 0; r < results.length; r++) {
+                if (results[r].indexOf("読み") === -1 && results[r].indexOf("【") !== 0) {
+                    results[r] = readingStr + " " + results[r];
+                }
+            }
+        } else {
             results.push(readingStr);
         }
     } else if (wordReading && results.length > 0 && targetWord.indexOf(wordReading) === -1) {
