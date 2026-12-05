@@ -476,14 +476,14 @@ function isKanaReading(str) {
 
 function extractReadingFromWiktionaryLine(line) {
     if (!line) return "";
-    // 1. {{ja-noun|よみ}}, {{ja-verb|よみ}}, {{読み|よみ}}, {{pron|よみ|ja}} 等
+    // 1. {{ja-noun|よみ}}, {{ja-verb|よみ}}, {{ja-r|漢字|よみ}}, {{読み|よみ}}, {{pron|よみ|ja}} 等（ja-kanjitab は1字ずつの読みなので除外）
     var tplMatches = line.match(/\{\{([^}]+)\}\}/g);
     if (tplMatches) {
         for (var i = 0; i < tplMatches.length; i++) {
             var inner = tplMatches[i].slice(2, -2);
             var parts = inner.split("|");
             var tplName = (parts[0] || "").trim().toLowerCase();
-            if (/^(ja-|読み|pron)/.test(tplName)) {
+            if (/^(ja-(?!kanjitab)|読み|pron)/.test(tplName)) {
                 for (var j = 1; j < parts.length; j++) {
                     var arg = parts[j].replace(/^[a-z0-9_]+=/i, "").replace(/[\[\]]/g, "").trim();
                     if (isKanaReading(arg)) {
@@ -493,20 +493,25 @@ function extractReadingFromWiktionaryLine(line) {
             }
         }
     }
+    var unwrapLangTpl = function(str) {
+        return str.replace(/\{\{(?:l|m|lang)\|[a-z-]+\|([^|\}]+)[^}]*\}\}/gi, "$1");
+    };
     // 2. * 読み: よみ / * ひらがな: よみ
-    var labelMatch = line.match(/^\*\s*(?:読み|よみ|ひらがな|カタカナ|発音)\s*[:：]\s*(.+)$/);
+    var labelMatch = line.match(/^\*+\s*(?:'''|\[\[)?(?:読み|よみ|ひらがな|カタカナ|発音)(?:'''|\]\])?\s*[:：]\s*(.+)$/);
     if (labelMatch) {
-        var cleanedLabelVal = cleanWikitextMarkup(labelMatch[1]).split(/[、,・\s/／]/)[0].trim();
+        var cleanedLabelVal = cleanWikitextMarkup(unwrapLangTpl(labelMatch[1])).split(/[、,・\s/／]/)[0].trim();
         if (isKanaReading(cleanedLabelVal)) {
             return cleanedLabelVal;
         }
     }
-    // 3. '''見出し語'''（よみ） / '''見出し語''' (よみ)
-    var boldParenMatch = line.match(/^'''[^']+'''\s*[（\(]([^）\)]+)[）\)]/);
-    if (boldParenMatch) {
-        var parenVal = cleanWikitextMarkup(boldParenMatch[1]).split(/[、,・\s]/)[0].trim();
-        if (isKanaReading(parenVal)) {
-            return parenVal;
+    // 3. 見出し語行の括弧内読み: '''見出し語'''（よみ）, [[見出し語]]（[[よみ]]） 等（定義行 # / * は除外）
+    if (!/^[#*:]/.test(line)) {
+        var parenMatch = line.match(/[（\(]([^）\)\n]{1,50})[）\)]/);
+        if (parenMatch) {
+            var parenVal = cleanWikitextMarkup(unwrapLangTpl(parenMatch[1])).split(/[、,・\s/／;:]/)[0].trim();
+            if (isKanaReading(parenVal)) {
+                return parenVal;
+            }
         }
     }
     return "";
