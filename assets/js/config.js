@@ -3,6 +3,15 @@
 const DATA_SCHEMA_VERSION = 2;
 const LIST_PAGE_SIZE = 100; // 登録単語リストの1ページあたりの件数
 
+// Firebase Realtime Database ルールと一致する文字数上限
+const MAX_ENTITY_ID_LENGTH = 64;
+const MAX_ISBN_LENGTH = 32;
+const MAX_BOOK_TITLE_LENGTH = 100;
+const MAX_BOOK_AUTHOR_LENGTH = 100;
+const MAX_BOOK_COVER_LENGTH = 500;
+const MAX_WORD_LENGTH = 100;
+const MAX_MEANING_LENGTH = 400;
+
 // Firebase クライアント識別設定（公開ID。セキュリティは承認済みドメイン制限とDBルールで担保）
 const firebaseConfig = {
     apiKey: "AIzaSyAL_BJS66V2_LK7v_IyG1RlX5QohsfaoOw",

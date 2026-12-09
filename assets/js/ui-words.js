@@ -86,7 +86,7 @@ function getWordItemById(wordId) {
     return null;
 }
 
-// 入力1行を単語・意味・状態フラグへ分解
+// 入力1行を単語・意味・状態フラグへ分解（上限超過フラグ付き）
 function parseWordInputLine(line) {
     var trimmed = String(line || "").trim();
     if (!trimmed) return null;
@@ -98,7 +98,9 @@ function parseWordInputLine(line) {
             meaning: "",
             noMeaningNeeded: false,
             isAutoMeaning: false,
-            needsAutoMeaning: true
+            needsAutoMeaning: true,
+            wordTooLong: trimmed.length > MAX_WORD_LENGTH,
+            meaningTooLong: false
         };
     }
 
@@ -112,7 +114,9 @@ function parseWordInputLine(line) {
             meaning: "",
             noMeaningNeeded: true,
             isAutoMeaning: false,
-            needsAutoMeaning: false
+            needsAutoMeaning: false,
+            wordTooLong: word.length > MAX_WORD_LENGTH,
+            meaningTooLong: false
         };
     }
 
@@ -127,7 +131,9 @@ function parseWordInputLine(line) {
         meaning: cleaned,
         noMeaningNeeded: false,
         isAutoMeaning: Boolean(isAuto && cleaned),
-        needsAutoMeaning: !cleaned
+        needsAutoMeaning: !cleaned,
+        wordTooLong: word.length > MAX_WORD_LENGTH,
+        meaningTooLong: cleaned.length > MAX_MEANING_LENGTH
     };
 }
 
@@ -213,6 +219,29 @@ function addQuickWord(explicitBookId) {
     var rawLines = raw.split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
     if (rawLines.length === 0) return;
 
+    // 文字数上限の事前チェック（超過があれば登録せずエラー表示）
+    var parsedLines = [];
+    for (var lineIdx = 0; lineIdx < rawLines.length; lineIdx++) {
+        var p = parseWordInputLine(rawLines[lineIdx]);
+        if (!p || !p.word) continue;
+        if (p.wordTooLong) {
+            var wordErrMsg = (rawLines.length > 1 ? ((lineIdx + 1) + "行目の") : "") +
+                "単語が長すぎます（" + p.word.length + "文字 / 上限" + MAX_WORD_LENGTH + "文字）";
+            showQuickAddStatus(wordErrMsg, "error", 5000);
+            showSaveFeedback(wordErrMsg);
+            return;
+        }
+        if (p.meaningTooLong) {
+            var meaningErrMsg = (rawLines.length > 1 ? ((lineIdx + 1) + "行目の") : "") +
+                "意味が長すぎます（" + p.meaning.length + "文字 / 上限" + MAX_MEANING_LENGTH + "文字）";
+            showQuickAddStatus(meaningErrMsg, "error", 5000);
+            showSaveFeedback(meaningErrMsg);
+            return;
+        }
+        parsedLines.push(p);
+    }
+    if (parsedLines.length === 0) return;
+
     var targetBookId = explicitBookId || (currentBookTab !== "all_books" ? currentBookTab : "uncategorized");
     if (targetBookId !== "uncategorized" && !getBookById(targetBookId)) {
         targetBookId = "uncategorized";
@@ -225,9 +254,7 @@ function addQuickWord(explicitBookId) {
     var nextOrd = getNextWordOrder();
     var now = Date.now();
 
-    rawLines.forEach(function(line) {
-        var parsed = parseWordInputLine(line);
-        if (!parsed || !parsed.word) return;
+    parsedLines.forEach(function(parsed) {
         var wNorm = normalizeWordKey(parsed.word);
         if (!wNorm) return;
 
@@ -487,7 +514,7 @@ function resolveMeaningModal(action) {
     }
     var current = meaningConfirmQueue[meaningConfirmIndex];
     var input = document.getElementById("modal-meaning-input");
-    var val = input ? cleanMeaning(input.value) : cleanMeaning(current.candidates[0] || "");
+    var val = (input ? cleanMeaning(input.value) : cleanMeaning(current.candidates[0] || "")).slice(0, MAX_MEANING_LENGTH);
     var target = getWordItemById(current.wordId);
 
     if (target) {
@@ -694,6 +721,7 @@ function createWordCardElement(item) {
 
         var wordInput = document.createElement("input");
         wordInput.type = "text";
+        wordInput.maxLength = MAX_WORD_LENGTH;
         wordInput.id = "inline-word-input-" + item.id;
         wordInput.className = "inline-edit-input inline-word-input";
         wordInput.placeholder = "単語を入力...";
@@ -713,6 +741,7 @@ function createWordCardElement(item) {
 
         var input = document.createElement("input");
         input.type = "text";
+        input.maxLength = MAX_MEANING_LENGTH;
         input.id = "inline-input-" + item.id;
         input.className = "inline-edit-input";
         input.placeholder = "意味・メモを入力（空欄で意味なし）...";
@@ -1029,6 +1058,11 @@ function saveInlineMeaning(id) {
         if (wordInput) wordInput.focus();
         return;
     }
+    if (newWord.length > MAX_WORD_LENGTH) {
+        alert("単語は" + MAX_WORD_LENGTH + "文字以内で入力してください（現在" + newWord.length + "文字）");
+        if (wordInput) wordInput.focus();
+        return;
+    }
 
     // 別のカードと単語名が重複していないか検証
     var conflict = findExistingWordLocation(newWord, id);
@@ -1039,6 +1073,11 @@ function saveInlineMeaning(id) {
     }
 
     var newMeaning = cleanMeaning(editInput.value);
+    if (newMeaning.length > MAX_MEANING_LENGTH) {
+        alert("意味は" + MAX_MEANING_LENGTH + "文字以内で入力してください（現在" + newMeaning.length + "文字）");
+        editInput.focus();
+        return;
+    }
     var destBookId = bookSelect ? bookSelect.value : (target.bookId || "uncategorized");
 
     target.word = newWord;

@@ -20,7 +20,7 @@ function sanitizeEntityId(rawId, fallbackPrefix) {
     if (!cleaned) {
         cleaned = prefix + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
     }
-    return cleaned;
+    return cleaned.slice(0, MAX_ENTITY_ID_LENGTH);
 }
 
 function generateBookId(isbn) {
@@ -63,15 +63,16 @@ function sanitizeBookCoverField(rawCover) {
     var raw = String(rawCover || "").trim();
     if (!raw) return "";
     if (/^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw) || /^color:/i.test(raw)) {
-        return raw.replace(/^color:/i, "").trim();
+        return raw.replace(/^color:/i, "").trim().slice(0, MAX_BOOK_COVER_LENGTH);
     }
-    return sanitizeCoverUrl(raw);
+    var safe = sanitizeCoverUrl(raw);
+    return safe.length <= MAX_BOOK_COVER_LENGTH ? safe : "";
 }
 
 function normalizeBookRecord(raw, fallbackIdx) {
     if (!raw || typeof raw !== "object") return null;
-    var title = String(raw.title || "").trim() || "無題のリスト";
-    var isbn = String(raw.isbn || "").trim();
+    var title = (String(raw.title || "").trim() || "無題のリスト").slice(0, MAX_BOOK_TITLE_LENGTH);
+    var isbn = String(raw.isbn || "").trim().slice(0, MAX_ISBN_LENGTH);
     var id = sanitizeEntityId(raw.id || (isbn ? ("book_" + isbn) : ""), "book");
     var cover = sanitizeBookCoverField(raw.cover);
     if (cover) {
@@ -82,7 +83,7 @@ function normalizeBookRecord(raw, fallbackIdx) {
         id: id,
         isbn: isbn,
         title: title,
-        author: String(raw.author || "").trim(),
+        author: String(raw.author || "").trim().slice(0, MAX_BOOK_AUTHOR_LENGTH),
         cover: cover,
         pinned: Boolean(raw.pinned),
         order: typeof raw.order === "number" ? raw.order : (fallbackIdx * 10),
@@ -92,9 +93,9 @@ function normalizeBookRecord(raw, fallbackIdx) {
 
 function normalizeWordRecord(raw, fallbackIdx) {
     if (!raw || typeof raw !== "object") return null;
-    var word = String(raw.word || "").trim();
+    var word = String(raw.word || "").trim().slice(0, MAX_WORD_LENGTH);
     if (!word) return null;
-    var meaning = cleanMeaning(raw.meaning);
+    var meaning = cleanMeaning(raw.meaning).slice(0, MAX_MEANING_LENGTH);
     var isAuto = Boolean(raw.isAutoMeaning || raw.isAuto);
     var noMeaning = Boolean(raw.noMeaningNeeded || raw.known);
     if (meaning) {
@@ -523,11 +524,11 @@ function saveAllData(debounceCloud) {
 
 function toCloudBookRecord(book, idx) {
     return {
-        id: book.id,
-        isbn: book.isbn || "",
-        title: book.title || "無題のリスト",
-        author: book.author || "",
-        cover: book.cover || "",
+        id: String(book.id || "").slice(0, MAX_ENTITY_ID_LENGTH),
+        isbn: String(book.isbn || "").slice(0, MAX_ISBN_LENGTH),
+        title: String(book.title || "無題のリスト").slice(0, MAX_BOOK_TITLE_LENGTH),
+        author: String(book.author || "").slice(0, MAX_BOOK_AUTHOR_LENGTH),
+        cover: String(book.cover || "").slice(0, MAX_BOOK_COVER_LENGTH),
         pinned: Boolean(book.pinned),
         order: idx * 10,
         createdAt: book.createdAt || 0
@@ -536,10 +537,10 @@ function toCloudBookRecord(book, idx) {
 
 function toCloudWordRecord(item) {
     return {
-        id: item.id,
-        word: item.word,
-        meaning: item.meaning || "",
-        bookId: item.bookId || "uncategorized",
+        id: String(item.id || "").slice(0, MAX_ENTITY_ID_LENGTH),
+        word: String(item.word || "").slice(0, MAX_WORD_LENGTH),
+        meaning: String(item.meaning || "").slice(0, MAX_MEANING_LENGTH),
+        bookId: String(item.bookId || "uncategorized").slice(0, MAX_ENTITY_ID_LENGTH),
         isAuto: Boolean(item.isAutoMeaning),
         known: Boolean(item.noMeaningNeeded),
         order: typeof item.order === "number" ? item.order : 0,

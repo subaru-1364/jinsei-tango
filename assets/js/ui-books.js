@@ -128,7 +128,7 @@ function addBookByIsbn() {
 }
 
 function registerBookObject(isbn, title, author, coverUrl) {
-    var cleanIsbn = (isbn || "").trim();
+    var cleanIsbn = (isbn || "").trim().slice(0, MAX_ISBN_LENGTH);
     var finalCover = sanitizeBookCoverField(coverUrl || (cleanIsbn ? bookCoverCache[cleanIsbn] : "") || "");
     var existingBook = null;
 
@@ -156,8 +156,8 @@ function registerBookObject(isbn, title, author, coverUrl) {
         bookList.push({
             id: targetId,
             isbn: cleanIsbn,
-            title: (title || "").trim() || "無題のリスト",
-            author: (author || "").trim(),
+            title: ((title || "").trim() || "無題のリスト").slice(0, MAX_BOOK_TITLE_LENGTH),
+            author: (author || "").trim().slice(0, MAX_BOOK_AUTHOR_LENGTH),
             cover: finalCover,
             order: bookList.length * 10,
             createdAt: Date.now()
@@ -1099,6 +1099,10 @@ function applyCoverUrlFromInput() {
     var safe = sanitizeCoverUrl(val);
     if (!safe) {
         showCoverStatusMsg("有効な https:// 画像URLを入力してください（一部規約外サイトは使用できません）", "info");
+        return;
+    }
+    if (safe.length > MAX_BOOK_COVER_LENGTH) {
+        showCoverStatusMsg("画像URLは " + MAX_BOOK_COVER_LENGTH + " 文字以内で入力してください", "info");
         return;
     }
     coverModalDraft = { type: "image", value: safe, isDefault: false };

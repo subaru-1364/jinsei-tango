@@ -39,12 +39,12 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
-    <script src="./assets/js/config.js?v=99" defer></script>
-    <script src="./assets/js/storage.js?v=101" defer></script>
+    <script src="./assets/js/config.js?v=100" defer></script>
+    <script src="./assets/js/storage.js?v=102" defer></script>
     <script src="./assets/js/api.js?v=98" defer></script>
     <script src="./assets/js/kuji.js?v=94" defer></script>
-    <script src="./assets/js/ui-books.js?v=100" defer></script>
-    <script src="./assets/js/ui-words.js?v=104" defer></script>
+    <script src="./assets/js/ui-books.js?v=101" defer></script>
+    <script src="./assets/js/ui-words.js?v=106" defer></script>
     <script src="./assets/js/app.js?v=97" defer></script>
 </head>
 <body>
@@ -131,7 +131,7 @@
 
                 <div id="isbn-panel" class="isbn-panel" style="display: none;">
                     <div class="isbn-input-row">
-                        <input type="text" id="isbn-input" placeholder="リスト名、またはISBN" onkeydown="handleIsbnKey(event)">
+                        <input type="text" id="isbn-input" maxlength="100" placeholder="リスト名、またはISBN" onkeydown="handleIsbnKey(event)">
                         <button type="button" id="isbn-submit-btn" class="btn-quick-add" onclick="addBookByIsbn()">追加</button>
                     </div>
                     <div id="isbn-status" class="isbn-status"></div>
@@ -190,7 +190,7 @@
                 <div id="modal-candidates-list" class="modal-candidates-list"></div>
                 <div class="modal-input-group">
                     <label for="modal-meaning-input" class="modal-input-label">登録する意味（直接入力・編集できます）</label>
-                    <input type="text" id="modal-meaning-input" class="inline-edit-input" placeholder="登録する意味を入力・編集..." oninput="handleModalMeaningInput()" onkeydown="handleModalMeaningKeydown(event)">
+                    <input type="text" id="modal-meaning-input" maxlength="400" class="inline-edit-input" placeholder="登録する意味を入力・編集..." oninput="handleModalMeaningInput()" onkeydown="handleModalMeaningKeydown(event)">
                 </div>
                 <div class="modal-actions">
                     <div class="modal-actions-sub">
@@ -254,7 +254,7 @@
                 <div class="cover-modal-section">
                     <label for="cover-url-input" class="cover-modal-label">または画像URLを指定</label>
                     <div class="cover-url-input-row">
-                        <input type="url" id="cover-url-input" class="inline-edit-input" placeholder="https://... (画像のURL)" oninput="handleCoverUrlInput(this.value)">
+                        <input type="url" id="cover-url-input" maxlength="500" class="inline-edit-input" placeholder="https://... (画像のURL)" oninput="handleCoverUrlInput(this.value)">
                         <button type="button" id="cover-url-apply-btn" class="btn btn-sub" onclick="applyCoverUrlFromInput()">プレビュー</button>
                     </div>
                     <div class="cover-url-actions">
