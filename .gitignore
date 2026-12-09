@@ -1,1 +1,7 @@
 tests/
+.env
+.env.*
+*.key
+*.pem
+*.local
+.DS_Store

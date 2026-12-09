@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=97">
+    <link rel="stylesheet" href="./assets/main.css?v=100">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -39,13 +39,13 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
-    <script src="./assets/js/config.js?v=97" defer></script>
-    <script src="./assets/js/storage.js?v=99" defer></script>
-    <script src="./assets/js/api.js?v=96" defer></script>
-    <script src="./assets/js/kuji.js?v=93" defer></script>
-    <script src="./assets/js/ui-books.js?v=98" defer></script>
-    <script src="./assets/js/ui-words.js?v=100" defer></script>
-    <script src="./assets/js/app.js?v=96" defer></script>
+    <script src="./assets/js/config.js?v=99" defer></script>
+    <script src="./assets/js/storage.js?v=101" defer></script>
+    <script src="./assets/js/api.js?v=98" defer></script>
+    <script src="./assets/js/kuji.js?v=94" defer></script>
+    <script src="./assets/js/ui-books.js?v=100" defer></script>
+    <script src="./assets/js/ui-words.js?v=104" defer></script>
+    <script src="./assets/js/app.js?v=97" defer></script>
 </head>
 <body>
     <div class="app-wrapper">
@@ -131,11 +131,10 @@
 
                 <div id="isbn-panel" class="isbn-panel" style="display: none;">
                     <div class="isbn-input-row">
-                        <input type="text" id="isbn-input" placeholder="リスト名、または本のタイトル・ISBN" onkeydown="handleIsbnKey(event)">
-                        <button type="button" id="isbn-submit-btn" class="btn-quick-add" onclick="addBookByIsbn()">検索・追加</button>
+                        <input type="text" id="isbn-input" placeholder="リスト名、またはISBN" onkeydown="handleIsbnKey(event)">
+                        <button type="button" id="isbn-submit-btn" class="btn-quick-add" onclick="addBookByIsbn()">追加</button>
                     </div>
-                    <div id="isbn-status" class="isbn-status">新しいリストを作成できます（本のタイトルやISBNから書籍情報・表紙の検索も可能）</div>
-                    <div id="isbn-search-results" class="isbn-search-results"></div>
+                    <div id="isbn-status" class="isbn-status"></div>
                 </div>
 
                 <div id="book-tabs" class="book-tabs" role="tablist" aria-label="リストの切り替え"></div>
@@ -185,6 +184,7 @@
                 <div class="modal-header">
                     <span id="modal-step-badge" class="count-badge">意味の確認</span>
                     <h3 id="modal-word-title" class="modal-word-title"></h3>
+                    <button type="button" id="modal-close-btn" class="modal-close-btn" onclick="resolveMeaningModal('skip_all')" aria-label="閉じる（残りをスキップ）" title="閉じる（残りをスキップ）">×</button>
                 </div>
                 <p id="modal-guide-text" class="modal-guide">辞書から以下の意味が見つかりました。この意味で登録しますか？（直接書き換えも可能です）</p>
                 <div id="modal-candidates-list" class="modal-candidates-list"></div>
@@ -194,10 +194,10 @@
                 </div>
                 <div class="modal-actions">
                     <div class="modal-actions-sub">
-                        <button type="button" id="modal-skip-btn" class="btn btn-sub" onclick="resolveMeaningModal('skip')">あとで（スキップ）</button>
-                        <button type="button" id="modal-known-btn" class="btn btn-sub btn-modal-known" onclick="resolveMeaningModal('known')">意味なしで完了（既知）</button>
+                        <button type="button" id="modal-skip-btn" class="btn btn-sub" onclick="resolveMeaningModal('skip')">スキップ</button>
+                        <button type="button" id="modal-known-btn" class="btn btn-sub btn-modal-known" onclick="resolveMeaningModal('known')">既知（意味なし）</button>
                     </div>
-                    <button type="button" id="modal-save-btn" class="btn btn-primary btn-modal-save" onclick="resolveMeaningModal('save')">この意味で登録する</button>
+                    <button type="button" id="modal-save-btn" class="btn btn-primary btn-modal-save" onclick="resolveMeaningModal('save')">この意味で登録</button>
                 </div>
             </div>
         </div>

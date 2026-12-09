@@ -71,6 +71,9 @@ window.addEventListener("DOMContentLoaded", function() {
         if (lastUid && getLocalDataOwnerUid() === lastUid) {
             loadLocalData();
         }
+        if (bookList.length === 0 && wordList.length === 0) {
+            isInitialCloudLoading = true;
+        }
         refreshUI();
     }
     initFirebase();

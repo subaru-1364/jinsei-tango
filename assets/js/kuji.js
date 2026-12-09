@@ -53,7 +53,7 @@ function buildShuffledDeck(pool) {
 
 function syncDrawDeckWithPool(pool) {
     var sig = pool.map(function(w) { return w.id; }).join(",");
-    var validSet = {};
+    var validSet = Object.create(null);
     pool.forEach(function(w) {
         validSet[w.id] = w;
     });

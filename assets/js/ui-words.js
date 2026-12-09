@@ -221,7 +221,7 @@ function addQuickWord(explicitBookId) {
     var addedItems = [];
     var itemsNeedingAutoMeaning = [];
     var skippedWords = [];
-    var seenInCurrentInput = {};
+    var seenInCurrentInput = Object.create(null);
     var nextOrd = getNextWordOrder();
     var now = Date.now();
 
@@ -389,7 +389,7 @@ function handleModalMeaningInput() {
     var input = document.getElementById("modal-meaning-input");
     if (!saveBtn || !input) return;
     var hasVal = input.value.trim() !== "";
-    saveBtn.textContent = hasVal ? "この意味で登録する" : "意味なしで登録する";
+    saveBtn.textContent = hasVal ? "この意味で登録" : "このまま登録";
 }
 
 function handleModalMeaningKeydown(event) {
@@ -430,7 +430,7 @@ function renderCurrentMeaningConfirmModal() {
         badge.textContent = "意味の確認 (" + (meaningConfirmIndex + 1) + " / " + meaningConfirmQueue.length + ")";
     }
     if (skipBtn) {
-        skipBtn.textContent = (meaningConfirmQueue.length > 1) ? "あとで（スキップ）" : "あとで";
+        skipBtn.textContent = (meaningConfirmQueue.length > 1) ? "スキップ" : "あとで";
     }
     if (title) {
         title.textContent = current.word;
@@ -439,7 +439,7 @@ function renderCurrentMeaningConfirmModal() {
         input.value = current.candidates[0] || "";
     }
     if (saveBtn) {
-        saveBtn.textContent = (input && input.value.trim()) ? "この意味で登録する" : "意味なしで登録する";
+        saveBtn.textContent = (input && input.value.trim()) ? "この意味で登録" : "このまま登録";
     }
     if (knownBtn) {
         knownBtn.title = "この単語の意味は知っているので、辞書意味を付けずに既知単語として登録します";
@@ -480,6 +480,11 @@ function renderCurrentMeaningConfirmModal() {
 
 function resolveMeaningModal(action) {
     if (meaningConfirmIndex >= meaningConfirmQueue.length) return;
+    if (action === "skip_all") {
+        meaningConfirmIndex = meaningConfirmQueue.length;
+        renderCurrentMeaningConfirmModal();
+        return;
+    }
     var current = meaningConfirmQueue[meaningConfirmIndex];
     var input = document.getElementById("modal-meaning-input");
     var val = input ? cleanMeaning(input.value) : cleanMeaning(current.candidates[0] || "");
@@ -805,6 +810,13 @@ function createWordCardElement(item) {
             desc.appendChild(badge);
         }
         desc.appendChild(document.createTextNode(item.meaning));
+        if (item.meaning.length > 75 || item.meaning.indexOf("\n") !== -1) {
+            desc.classList.add("is-collapsible", "is-clamped");
+            desc.title = "タップして全文を表示 / 折りたたむ";
+            desc.addEventListener("click", function() {
+                desc.classList.toggle("is-clamped");
+            });
+        }
         card.appendChild(desc);
 
         if (item.isAutoMeaning) {
@@ -908,7 +920,14 @@ function renderWordCards(filterKeyword) {
         if (emptyPagerBottom) emptyPagerBottom.style.display = "none";
         var emptyDiv = document.createElement("div");
         emptyDiv.className = "empty-state";
-        if (filterKeyword && filterKeyword.trim() !== "") {
+        if (typeof isInitialCloudLoading !== "undefined" && isInitialCloudLoading && (!filterKeyword || filterKeyword.trim() === "")) {
+            emptyDiv.className = "empty-state is-loading";
+            var spinner = document.createElement("span");
+            spinner.className = "loading-spinner";
+            spinner.setAttribute("aria-hidden", "true");
+            emptyDiv.appendChild(spinner);
+            emptyDiv.appendChild(document.createTextNode("データを読み込み中..."));
+        } else if (filterKeyword && filterKeyword.trim() !== "") {
             emptyDiv.textContent = "「" + filterKeyword + "」に一致する単語は見つかりませんでした";
         } else {
             emptyDiv.appendChild(document.createTextNode("このリストにはまだ単語が登録されていません。"));

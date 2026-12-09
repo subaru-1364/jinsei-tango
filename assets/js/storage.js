@@ -167,7 +167,7 @@ function deduplicateDataInPlace() {
     var changed = false;
 
     // 1. 本の重複ID排除と順序整理
-    var validBookMap = {};
+    var validBookMap = Object.create(null);
     var uniqueBooks = [];
     for (var bIdx = 0; bIdx < bookList.length; bIdx++) {
         var b = bookList[bIdx];
@@ -182,8 +182,8 @@ function deduplicateDataInPlace() {
     bookList = uniqueBooks;
 
     // 2. 存在しないbookIdを持つ単語を未分類に保護＋単語重複排除
-    var seenByNorm = {};
-    var usedWordIds = {};
+    var seenByNorm = Object.create(null);
+    var usedWordIds = Object.create(null);
 
     for (var i = 0; i < wordList.length; i++) {
         var w = wordList[i];
@@ -324,7 +324,7 @@ function parseLegacyBulkTextToV2(text) {
 
     var lines = cleanedText.split("\n");
     var parsedBooks = [];
-    var seenBookIds = {};
+    var seenBookIds = Object.create(null);
     var parsedWords = [];
     var activeBookId = "uncategorized";
     var wordSeq = 0;
@@ -765,9 +765,9 @@ function clearLocalUserData() {
     }
     bookList = [];
     wordList = [];
-    bookCoverCache = {};
-    meaningCandidatesCache = {};
-    candidateCycleIndex = {};
+    bookCoverCache = Object.create(null);
+    meaningCandidatesCache = Object.create(null);
+    candidateCycleIndex = Object.create(null);
     cloudStateCache = null;
     currentBookTab = "all_books";
     listPageIndex = 0;
@@ -813,6 +813,9 @@ function handleUserLoggedIn(user) {
     if (document.documentElement) {
         document.documentElement.classList.add("auth-hint-logged-in");
     }
+    if (!isSameActiveUser && bookList.length === 0 && wordList.length === 0) {
+        isInitialCloudLoading = true;
+    }
     updateAuthUI(user);
     setGateVisibility(true, "", false);
     refreshUI();
@@ -825,6 +828,7 @@ function handleUserLoggedIn(user) {
 function handleUserLoggedOut(explicitLogout) {
     currentUser = null;
     isPopupAuthInProgress = false;
+    isInitialCloudLoading = false;
     clearAuthPending();
 
     if (activeDbRef) {
@@ -850,7 +854,7 @@ function handleUserLoggedOut(explicitLogout) {
     } else {
         bookList = [];
         wordList = [];
-        bookCoverCache = {};
+        bookCoverCache = Object.create(null);
     }
 
     try {
@@ -937,6 +941,7 @@ function initFirebase() {
         });
     } catch (e) {
         console.error("Firebase init error:", e);
+        isInitialCloudLoading = false;
         setGateVisibility(false, "認証システムの初期化に失敗しました。", true);
     }
 }
@@ -1021,7 +1026,10 @@ function handleAuthClick() {
 }
 
 function startCloudSync(user) {
-    if (!fbDb || !user || !user.uid) return;
+    if (!fbDb || !user || !user.uid) {
+        isInitialCloudLoading = false;
+        return;
+    }
     if (activeDbRef) activeDbRef.off();
 
     var ownerUid = getLocalDataOwnerUid();
@@ -1034,6 +1042,8 @@ function startCloudSync(user) {
 
     activeDbRef = fbDb.ref("users/" + user.uid);
     activeDbRef.on("value", function(snapshot) {
+        var wasInitialLoading = isInitialCloudLoading;
+        isInitialCloudLoading = false;
         var isOwnedByCurrentUser = (getLocalDataOwnerUid() === user.uid);
         var hasPendingLocal = isOwnedByCurrentUser && (localStorage.getItem("kuji_pending_sync") === "1");
         var localUpdatedAt = isOwnedByCurrentUser ? Number(localStorage.getItem("kuji_updated_at") || 0) : 0;
@@ -1066,7 +1076,7 @@ function startCloudSync(user) {
                 storeLocalData(cloudUpdatedAt || Date.now(), false);
                 localStorage.removeItem("kuji_pending_sync");
 
-                if (!same) {
+                if (!same || wasInitialLoading) {
                     refreshUI();
                 }
 
@@ -1075,6 +1085,8 @@ function startCloudSync(user) {
                     pushLocalToCloud(cloudUpdatedAt || Date.now());
                     return;
                 }
+            } else if (wasInitialLoading) {
+                refreshUI();
             }
             updateSyncStatus("同期済み", true);
         } else {
@@ -1091,6 +1103,9 @@ function startCloudSync(user) {
         }
     }, function(err) {
         console.error("Snapshot error:", err);
+        var wasInitialLoading = isInitialCloudLoading;
+        isInitialCloudLoading = false;
+        if (wasInitialLoading) refreshUI();
         updateSyncStatus("設定確認", false);
     });
 }

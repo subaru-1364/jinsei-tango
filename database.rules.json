@@ -1,0 +1,97 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "version": {
+          ".validate": "newData.isNumber() && newData.val() === 2"
+        },
+        "clientUpdatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "books": {
+          "$bookId": {
+            ".validate": "newData.hasChildren(['id', 'title'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "isbn": {
+              ".validate": "newData.isString() && newData.val().length <= 32"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "author": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "cover": {
+              ".validate": "newData.isString() && newData.val().length <= 500"
+            },
+            "pinned": {
+              ".validate": "newData.isBoolean()"
+            },
+            "order": {
+              ".validate": "newData.isNumber()"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "words": {
+          "$wordId": {
+            ".validate": "newData.hasChildren(['id', 'word'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "word": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "meaning": {
+              ".validate": "newData.isString() && newData.val().length <= 400"
+            },
+            "bookId": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "isAuto": {
+              ".validate": "newData.isBoolean()"
+            },
+            "known": {
+              ".validate": "newData.isBoolean()"
+            },
+            "order": {
+              ".validate": "newData.isNumber()"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "chunks": {
+          ".validate": "!newData.exists()"
+        },
+        "chunkCount": {
+          ".validate": "!newData.exists()"
+        },
+        "bulkText": {
+          ".validate": "!newData.exists()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

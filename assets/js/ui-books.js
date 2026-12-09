@@ -7,6 +7,8 @@ let isBookSearchModalOpen = false;
 
 let currentCoverModalBookId = null;
 let coverModalDraft = { type: "color", value: "#1e3a5f", isDefault: true };
+let bookSearchRequestSeq = 0;
+let isbnStatusTimer = null;
 
 // ==================== シンプルSVGピンアイコン生成 (Lucide標準ピン) ====================
 
@@ -38,6 +40,23 @@ function createSvgPinIcon(size) {
 
 // ==================== ISBN / 書名検索パネル ====================
 
+function setIsbnStatus(msg, autoClear) {
+    var status = document.getElementById("isbn-status");
+    if (isbnStatusTimer) {
+        clearTimeout(isbnStatusTimer);
+        isbnStatusTimer = null;
+    }
+    if (!status) return;
+    status.textContent = msg || "";
+    if (autoClear && msg) {
+        isbnStatusTimer = setTimeout(function() {
+            isbnStatusTimer = null;
+            var s = document.getElementById("isbn-status");
+            if (s) s.textContent = "";
+        }, 3000);
+    }
+}
+
 function toggleIsbnPanel() {
     var panel = document.getElementById("isbn-panel");
     if (!panel) return;
@@ -46,10 +65,13 @@ function toggleIsbnPanel() {
     if (isHidden) {
         var inp = document.getElementById("isbn-input");
         if (inp) inp.focus();
+    } else {
+        setIsbnStatus("", false);
     }
 }
 
 function handleIsbnKey(event) {
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter") {
         event.preventDefault();
         addBookByIsbn();
@@ -58,24 +80,18 @@ function handleIsbnKey(event) {
 
 function addBookByIsbn() {
     var input = document.getElementById("isbn-input");
-    var status = document.getElementById("isbn-status");
-    var resultsBox = document.getElementById("isbn-search-results");
     var btn = document.getElementById("isbn-submit-btn");
     if (!input) return;
 
     var raw = input.value.trim();
     if (!raw) return;
 
-    if (resultsBox) resultsBox.textContent = "";
-
+    var reqSeq = ++bookSearchRequestSeq;
     var isbn = normalizeIsbnInput(raw);
     if (!isbn) {
-        if (btn) btn.disabled = true;
-        if (status) status.textContent = "「" + raw + "」で書籍候補を検索中...";
-        searchBooksByTitleKeyword(raw).then(function(candidates) {
-            if (btn) btn.disabled = false;
-            renderBookSearchCandidates(raw, candidates);
-        });
+        registerBookObject("", raw, "", "");
+        input.value = "";
+        setIsbnStatus("リスト「" + raw + "」を作成しました", true);
         return;
     }
 
@@ -83,114 +99,32 @@ function addBookByIsbn() {
         if (bookList[i].isbn === isbn) {
             selectBookTab(bookList[i].id);
             input.value = "";
-            if (status) status.textContent = "すでに登録されているリストを選択しました";
+            setIsbnStatus("すでに登録されているリストを選択しました", true);
             return;
         }
     }
 
     if (btn) btn.disabled = true;
-    if (status) status.textContent = "ISBN (" + isbn + ") から書籍情報を検索中...";
+    setIsbnStatus("ISBN (" + isbn + ") から書籍情報を検索中...", false);
 
     lookupBookByIsbnApi(isbn).then(function(info) {
         if (btn) btn.disabled = false;
+        if (reqSeq !== bookSearchRequestSeq) return;
         if (info && info.title) {
             registerBookObject(isbn, info.title, info.author || "", info.cover || "");
             input.value = "";
-            if (status) status.textContent = "追加完了: 『" + info.title + "』";
+            setIsbnStatus("追加完了: 『" + info.title + "』", true);
         } else {
             var manualTitle = prompt("ISBN (" + isbn + ") の書名が自動取得できませんでした。\nリスト名（タイトル）を入力してください:", "ISBN:" + isbn);
             if (manualTitle && manualTitle.trim()) {
                 registerBookObject(isbn, manualTitle.trim(), "", "");
                 input.value = "";
-                if (status) status.textContent = "追加完了: 『" + manualTitle.trim() + "』";
-            } else if (status) {
-                status.textContent = "書名の取得をキャンセルしました";
-            }
-        }
-    });
-}
-
-function renderBookSearchCandidates(rawQuery, candidates) {
-    var status = document.getElementById("isbn-status");
-    var resultsBox = document.getElementById("isbn-search-results");
-    var input = document.getElementById("isbn-input");
-    if (!resultsBox) return;
-
-    resultsBox.textContent = "";
-
-    if (candidates && candidates.length > 0) {
-        if (status) {
-            status.textContent = "書籍として追加する場合は選択してください（または下のボタンでそのままリストを作成）：";
-        }
-        candidates.forEach(function(cand) {
-            var row = document.createElement("button");
-            row.type = "button";
-            row.className = "book-search-item";
-
-            if (cand.cover) {
-                var img = document.createElement("img");
-                img.className = "book-search-thumb";
-                img.referrerPolicy = "no-referrer";
-                img.src = cand.cover;
-                img.alt = cand.title;
-                img.addEventListener("error", function() {
-                    var ph = renderCoverSpineElement(cand.title, getDeterministicBookColor(cand.title), "thumb");
-                    ph.className = "book-search-thumb book-cover-placeholder";
-                    if (img.parentNode) {
-                        img.parentNode.replaceChild(ph, img);
-                    }
-                });
-                row.appendChild(img);
+                setIsbnStatus("追加完了: 『" + manualTitle.trim() + "』", true);
             } else {
-                var ph = renderCoverSpineElement(cand.title, getDeterministicBookColor(cand.title), "thumb");
-                ph.className = "book-search-thumb book-cover-placeholder";
-                row.appendChild(ph);
+                setIsbnStatus("書名の取得をキャンセルしました", true);
             }
-
-            var textWrap = document.createElement("div");
-            textWrap.className = "book-search-text";
-
-            var titleSpan = document.createElement("span");
-            titleSpan.className = "book-search-title";
-            titleSpan.textContent = cand.title;
-            textWrap.appendChild(titleSpan);
-
-            var metaParts = [];
-            if (cand.author) metaParts.push(cand.author);
-            if (cand.isbn) metaParts.push("ISBN: " + cand.isbn);
-            if (metaParts.length > 0) {
-                var subSpan = document.createElement("span");
-                subSpan.className = "book-search-sub";
-                subSpan.textContent = metaParts.join(" / ");
-                textWrap.appendChild(subSpan);
-            }
-
-            row.appendChild(textWrap);
-
-            row.addEventListener("click", function() {
-                registerBookObject(cand.isbn || "", cand.title, cand.author || "", cand.cover || "");
-                if (input) input.value = "";
-                resultsBox.textContent = "";
-                if (status) status.textContent = "追加完了: 『" + cand.title + "』";
-            });
-
-            resultsBox.appendChild(row);
-        });
-    } else if (status) {
-        status.textContent = "「" + rawQuery + "」に一致する書籍データは見つかりませんでした。新しいリストとして作成できます：";
-    }
-
-    var directBtn = document.createElement("button");
-    directBtn.type = "button";
-    directBtn.className = "book-search-direct";
-    directBtn.textContent = "＋ 「" + rawQuery + "」というリストを作成";
-    directBtn.addEventListener("click", function() {
-        registerBookObject("", rawQuery, "", "");
-        if (input) input.value = "";
-        resultsBox.textContent = "";
-        if (status) status.textContent = "リスト「" + rawQuery + "」を作成しました";
+        }
     });
-    resultsBox.appendChild(directBtn);
 }
 
 function registerBookObject(isbn, title, author, coverUrl) {
@@ -414,7 +348,7 @@ function renderBookTabs() {
     }
 
     // 1回の走査で各bookIdの件数を集計
-    var countsByBook = { uncategorized: 0 };
+    var countsByBook = Object.assign(Object.create(null), { uncategorized: 0 });
     for (var wIdx = 0; wIdx < wordList.length; wIdx++) {
         var bid = wordList[wIdx].bookId || "uncategorized";
         countsByBook[bid] = (countsByBook[bid] || 0) + 1;
@@ -561,12 +495,28 @@ function renderBookTabs() {
 
     container.appendChild(fragment);
 
-    // アクティブなタブが見える位置に自動スクロール
+    // アクティブなタブが横スクロールで見える位置に自動調整（ページの縦スクロールは動かさない）
     var activeTab = container.querySelector(".book-tab.active");
-    if (activeTab && typeof activeTab.scrollIntoView === "function") {
-        try {
-            activeTab.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
-        } catch (err) {}
+    if (activeTab && container.scrollWidth > container.clientWidth) {
+        var containerRect = container.getBoundingClientRect();
+        var tabRect = activeTab.getBoundingClientRect();
+        var targetLeft = null;
+        if (tabRect.left < containerRect.left) {
+            targetLeft = container.scrollLeft - (containerRect.left - tabRect.left);
+        } else if (tabRect.right > containerRect.right) {
+            targetLeft = container.scrollLeft + (tabRect.right - containerRect.right);
+        }
+        if (targetLeft !== null) {
+            if (typeof container.scrollTo === "function") {
+                try {
+                    container.scrollTo({ left: targetLeft, behavior: "smooth" });
+                } catch (err) {
+                    container.scrollLeft = targetLeft;
+                }
+            } else {
+                container.scrollLeft = targetLeft;
+            }
+        }
     }
 
     // PCマウスホイール操作時の横スクロール支援（未登録時のみ）
@@ -654,7 +604,7 @@ function renderBookSearchModalList(filterKeyword) {
     var kw = String(filterKeyword || "").trim().toLowerCase();
 
     // 各本の登録単語数を集計
-    var countsByBook = { uncategorized: 0 };
+    var countsByBook = Object.assign(Object.create(null), { uncategorized: 0 });
     for (var wIdx = 0; wIdx < wordList.length; wIdx++) {
         var bid = wordList[wIdx].bookId || "uncategorized";
         countsByBook[bid] = (countsByBook[bid] || 0) + 1;

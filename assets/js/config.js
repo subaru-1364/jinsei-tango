@@ -52,13 +52,14 @@ let wordSortOrder = (function() {
 let editingWordId = null;
 let editingFocusWord = false;
 
-// API取得結果の一時キャッシュ（メモリ上のみ）
-let meaningCandidatesCache = {};
-let candidateCycleIndex = {};
-let bookCoverCache = {};
+// API取得結果の一時キャッシュ（メモリ上のみ・プロトタイプ衝突防止のため null プロトタイプを使用）
+let meaningCandidatesCache = Object.create(null);
+let candidateCycleIndex = Object.create(null);
+let bookCoverCache = Object.create(null);
 
-// 未保存ガード制御フラグ
+// 未保存ガード・初期読込制御フラグ
 let ignoreBeforeUnload = false;
+let isInitialCloudLoading = false;
 
 // ==================== 共通ユーティリティ関数 ====================
 
