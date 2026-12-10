@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=103">
+    <link rel="stylesheet" href="./assets/main.css?v=124">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -40,13 +40,13 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
     <script src="./assets/js/config.js?v=102" defer></script>
-    <script src="./assets/js/storage.js?v=102" defer></script>
+    <script src="./assets/js/storage.js?v=103" defer></script>
     <script type="module" src="./assets/js/firebase-ai.js?v=3"></script>
     <script src="./assets/js/api.js?v=104" defer></script>
-    <script src="./assets/js/kuji.js?v=94" defer></script>
-    <script src="./assets/js/ui-books.js?v=101" defer></script>
-    <script src="./assets/js/ui-words.js?v=106" defer></script>
-    <script src="./assets/js/app.js?v=99" defer></script>
+    <script src="./assets/js/kuji.js?v=95" defer></script>
+    <script src="./assets/js/ui-books.js?v=102" defer></script>
+    <script src="./assets/js/ui-words.js?v=109" defer></script>
+    <script src="./assets/js/app.js?v=100" defer></script>
 </head>
 <body>
     <div class="app-wrapper">
@@ -75,14 +75,27 @@
                     </div>
                 </div>
                 <div class="header-actions">
-                    <div id="auth-bar" class="auth-bar">
-                        <span id="sync-status" class="sync-status">同期中</span>
-                        <button type="button" id="auth-btn" class="btn-auth" onclick="handleAuthClick()">ログアウト</button>
+                    <div class="sync-status-wrap">
+                        <button type="button" id="sync-status-btn" class="header-icon-btn sync-indicator" onclick="toggleSyncTooltip(event)" aria-label="同期状態" title="同期中">
+                            <svg class="icon-line sync-icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4 6.5 11.7 12.8 4.8"/></svg>
+                            <svg class="icon-line sync-icon-pending" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.2"/><path d="M8 5.2v3l2 1.2"/></svg>
+                        </button>
+                        <span id="sync-status" class="sync-status" role="status" aria-live="polite">同期中</span>
                     </div>
-                    <button type="button" class="btn btn-primary btn-nav" onclick="openWordAddModal()">
+                    <button type="button" class="btn btn-primary btn-nav btn-add-word" onclick="openWordAddModal()">
                         <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
-                        単語を追加
+                        <span class="btn-label-full">単語を追加</span>
+                        <span class="btn-label-short">追加</span>
                     </button>
+                    <div class="settings-menu-wrap">
+                        <button type="button" id="settings-menu-btn" class="header-icon-btn" onclick="toggleSettingsMenu(event)" aria-haspopup="menu" aria-expanded="false" aria-label="設定メニュー" title="設定">
+                            <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M13 8a5 5 0 0 0-.1-.9l1.3-1-1.2-2.1-1.5.6a5 5 0 0 0-1.5-.9L9.8 2H6.2l-.2 1.7a5 5 0 0 0-1.5.9L3 4 1.8 6.1l1.3 1a5 5 0 0 0 0 1.8l-1.3 1L3 12l1.5-.6a5 5 0 0 0 1.5.9l.2 1.7h3.6l.2-1.7a5 5 0 0 0 1.5-.9l1.5.6 1.2-2.1-1.3-1c.1-.3.1-.6.1-.9z"/></svg>
+                        </button>
+                        <div id="header-settings-menu" class="header-dropdown-menu" role="menu" style="display: none;">
+                            <div id="settings-menu-sync-info" class="header-menu-info">同期中</div>
+                            <button type="button" id="auth-btn" class="header-menu-item" role="menuitem" onclick="handleAuthFromMenu()">ログアウト</button>
+                        </div>
+                    </div>
                 </div>
             </header>
 
@@ -91,7 +104,7 @@
                 <div class="draw-row">
                     <div class="draw-title-group">
                         <span class="sub-title">
-                            <svg class="icon-line icon-subtle" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5h8.5l-2-2M13.5 10.5H5l2 2"/></svg>
+                            <svg class="icon-line icon-subtle" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.8" y="2.8" width="10.4" height="10.4" rx="2"/><circle cx="5.8" cy="5.8" r="0.9" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="0.9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"/></svg>
                             単語ガチャ
                         </span>
                     </div>
@@ -99,8 +112,9 @@
                         引く
                     </button>
                 </div>
-                
+
                 <div id="draw-result" class="draw-result-box" style="display: none;" aria-live="polite">
+                    <button type="button" id="draw-result-close-btn" class="draw-result-close-btn" onclick="closeDrawResult()" aria-label="結果を閉じる" title="結果を閉じる">×</button>
                     <div id="result-word" class="result-word"></div>
                     <div id="result-meaning" class="result-meaning"></div>
                     <div id="result-source" class="word-source" style="display: none;"></div>
@@ -115,17 +129,14 @@
                         リスト
                     </span>
                     <div class="book-shelf-actions">
-                        <button type="button" id="book-search-jump-btn" class="btn-shelf-action" onclick="openBookSearchModal()" title="探す">
+                        <button type="button" id="book-search-jump-btn" class="btn-shelf-action btn-shelf-icon" onclick="openBookSearchModal()" title="リストを探す" aria-label="リストを探す">
                             <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 6.5a5 5 0 1 1-10 0 5 5 0 0 1 10 0zm-1.5 4.5 4 4"/></svg>
-                            <span>探す</span>
                         </button>
-                        <button type="button" id="book-reorder-btn" class="btn-shelf-action btn-book-reorder" onclick="toggleBookReorderMode()" title="並び替え" style="display: none;">
+                        <button type="button" id="book-reorder-btn" class="btn-shelf-action btn-shelf-icon btn-book-reorder" onclick="toggleBookReorderMode()" title="リストを並び替え" aria-label="リストを並び替え" style="display: none;">
                             <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10M9 2l4 3-4 3M13 11H3m4-3-4 3 4 3"/></svg>
-                            <span>並び替え</span>
                         </button>
-                        <button type="button" id="book-add-toggle-btn" class="btn-shelf-action" onclick="toggleIsbnPanel()" title="追加">
+                        <button type="button" id="book-add-toggle-btn" class="btn-shelf-action btn-shelf-icon" onclick="toggleIsbnPanel()" title="リストを追加" aria-label="リストを追加">
                             <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
-                            <span>追加</span>
                         </button>
                     </div>
                 </div>
@@ -143,14 +154,14 @@
             </section>
 
             <!-- 単語一覧・検索 -->
-            <section class="card list-card">
+            <section class="list-section list-card">
                 <div class="list-header">
                     <div class="list-title-wrap">
                         <h2 class="card-title">
                             <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M5.5 6.5h5M5.5 9.5h3"/></svg>
                             登録単語
                         </h2>
-                        <span id="filtered-count" class="count-badge">0 件</span>
+                        <span id="filtered-count" class="list-count-text">(0)</span>
                     </div>
                     <div class="list-header-actions">
                         <span id="save-feedback" class="save-feedback" aria-live="polite"></span>

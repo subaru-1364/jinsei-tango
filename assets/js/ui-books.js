@@ -322,8 +322,8 @@ function renderBookTabs() {
         if (bookList.length > 1) {
             reorderBtn.style.display = "inline-flex";
             reorderBtn.classList.toggle("active", isBookReorderMode);
-            reorderBtn.title = isBookReorderMode ? "完了" : "並び替え";
-            reorderBtn.setAttribute("aria-label", isBookReorderMode ? "完了" : "並び替え");
+            reorderBtn.title = isBookReorderMode ? "並び替えを完了" : "リストを並び替え";
+            reorderBtn.setAttribute("aria-label", isBookReorderMode ? "並び替えを完了" : "リストを並び替え");
             reorderBtn.textContent = "";
             var reorderSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             reorderSvg.setAttribute("class", "icon-line");
@@ -338,9 +338,11 @@ function renderBookTabs() {
             reorderSvg.appendChild(reorderPath);
             reorderBtn.appendChild(reorderSvg);
 
-            var labelSpan = document.createElement("span");
-            labelSpan.textContent = isBookReorderMode ? "完了" : "並び替え";
-            reorderBtn.appendChild(labelSpan);
+            if (isBookReorderMode) {
+                var labelSpan = document.createElement("span");
+                labelSpan.textContent = "完了";
+                reorderBtn.appendChild(labelSpan);
+            }
         } else {
             reorderBtn.style.display = "none";
             reorderBtn.classList.remove("active");

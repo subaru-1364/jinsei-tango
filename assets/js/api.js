@@ -1486,7 +1486,42 @@ function isGeminiNonDefinitionMessage(str) {
     return /(?:意味のない|意味がありません|実在しない|存在しない(?:言葉|単語|語)|辞書に(?:載って|存在し|あり)ません|該当(?:なし|する意味)|判別できません|定義できません|ランダムな文字列|誤字(?:脱字)?の可能性)/.test(str || "");
 }
 
-function parseGeminiMeaningResponse(rawText) {
+function stripRedundantReadingPrefix(text, origWord) {
+    var s = String(text || "").trim();
+    if (!s || !origWord) return s;
+    var normOrig = normalizeLookupWord(origWord);
+    if (!normOrig || detectWordLanguage(normOrig) !== "ja" || hasKanjiChar(normOrig)) {
+        return s;
+    }
+    var normOrigKana = katakanaToHiragana(normOrig).replace(/[\s・]/g, "");
+
+    // 先頭の【よみ】形式をチェック（ひらがなのみ、または元語と同一カナの読みを除去）
+    var bracketMatch = s.match(/^【([^】]{1,40})】\s*(.*)$/);
+    if (bracketMatch) {
+        var inner = bracketMatch[1].trim();
+        var rest = bracketMatch[2].trim();
+        var innerKana = katakanaToHiragana(inner).replace(/[\s・]/g, "");
+        var isPureHiragana = /^[ぁ-んー・、,\/／\s]+$/.test(inner);
+        if (isPureHiragana || (normOrigKana && innerKana === normOrigKana)) {
+            return rest;
+        }
+    }
+
+    // 先頭の（よみ） / (よみ) 形式のうち、元語と同一カナのもののみ除去（分野ラベルは保持）
+    var parenMatch = s.match(/^[（(]([^）)]{1,40})[）)]\s*(.*)$/);
+    if (parenMatch) {
+        var pInner = parenMatch[1].trim();
+        var pRest = parenMatch[2].trim();
+        var pInnerKana = katakanaToHiragana(pInner).replace(/[\s・]/g, "");
+        if (normOrigKana && pInnerKana === normOrigKana) {
+            return pRest;
+        }
+    }
+
+    return s;
+}
+
+function parseGeminiMeaningResponse(rawText, origWord) {
     var out = [];
     if (!rawText) return out;
     var text = String(rawText).trim();
@@ -1495,6 +1530,7 @@ function parseGeminiMeaningResponse(rawText) {
     function addItem(str) {
         if (typeof str !== "string") return;
         var s = str.replace(/^[-*・•\d]+[.)．、]\s*/, "").replace(/\s+/g, " ").trim();
+        s = stripRedundantReadingPrefix(s, origWord);
         if (!s || s.length < 2 || isGeminiNonDefinitionMessage(s)) return;
         if (s.length > MEANING_MAX_DISPLAY_LEN) {
             s = s.slice(0, MEANING_MAX_DISPLAY_LEN - 1) + "…";
@@ -1534,13 +1570,16 @@ function fetchWordMeaningFromGemini(word, lang) {
     if (!hasFirebaseAiFallback() || !word || isLikelyNonsenseWord(word)) return Promise.resolve([]);
 
     var isEn = (lang === "en");
+    var jaReadingInstruction = hasKanjiChar(word)
+        ? "漢字を含むため先頭に【よみ】を付けてください（例: \"【おもむきぶかい】 しみじみとした味わいや風情があるさま。\"）。"
+        : "先頭に【よみ】や読み仮名は付けず、意味の説明だけを簡潔に書いてください。";
     var promptText = isEn
         ? ("英単語・英語表現「" + word + "」の日本語での意味を、辞書風に簡潔に1〜3個挙げてください。" +
            "スラングや慣用表現ならニュアンスも含めて日本語のみで答えてください。" +
            "実在しない造語・意味のないランダムな文字列・明らかな無意味な入力の場合は、推測せず必ず空配列 [] のみを返してください。" +
            "出力はJSONの文字列配列（各70文字以内）のみを返してください。例: [\"一般人、普通の人（ネットスラングで特定界隈に属さない主流派の人）\"]")
         : ("日本語の言葉「" + word + "」の意味を、国語辞典風に簡潔に1〜3個挙げてください。" +
-           "漢字を含む場合は先頭に【よみ】を付けてください（例: \"【おもむきぶかい】 しみじみとした味わいや風情があるさま。\"）。" +
+           jaReadingInstruction +
            "実在しない言葉・意味のないランダムな文字列・明らかな無意味な入力の場合は、推測せず必ず空配列 [] のみを返してください。" +
            "出力はJSONの文字列配列（各70文字以内）のみを返してください。");
 
@@ -1549,7 +1588,7 @@ function fetchWordMeaningFromGemini(word, lang) {
             return window.generateWordMeaningWithFirebaseAI(promptText);
         })
         .then(function(rawText) {
-            return parseGeminiMeaningResponse(rawText);
+            return parseGeminiMeaningResponse(rawText, word);
         })
         .catch(function() { return []; });
 }
@@ -1566,8 +1605,9 @@ function fetchWordMeaningCandidates(word) {
     var candidates = [];
 
     function addCandidate(text) {
-        if (text && candidates.indexOf(text) === -1 && candidates.length < 4) {
-            candidates.push(text);
+        var cleaned = stripRedundantReadingPrefix(text, cleanW);
+        if (cleaned && cleaned.length >= 2 && candidates.indexOf(cleaned) === -1 && candidates.length < 4) {
+            candidates.push(cleaned);
         }
     }
 

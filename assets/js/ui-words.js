@@ -521,7 +521,7 @@ function resolveMeaningModal(action) {
         if (action === "save") {
             target.meaning = val;
             target.isAutoMeaning = false;
-            target.noMeaningNeeded = false;
+            target.noMeaningNeeded = (val === "");
             meaningConfirmQueue._confirmedCount = (meaningConfirmQueue._confirmedCount || 0) + 1;
         } else if (action === "known") {
             target.meaning = "";
@@ -594,7 +594,6 @@ function markWordAsKnown(item) {
 function createWordCardElement(item) {
     var isEditing = (editingWordId === item.id);
     var hasMeaning = Boolean(item.meaning && item.meaning.trim() !== "");
-    var isCompleted = hasMeaning || Boolean(item.noMeaningNeeded);
 
     var card = document.createElement("div");
     card.className = isEditing ? "word-card is-editing" : "word-card";
@@ -620,93 +619,27 @@ function createWordCardElement(item) {
     actions.className = "card-actions";
 
     if (!isEditing) {
-        if (!isCompleted) {
-            var autoBtn = document.createElement("button");
-            autoBtn.type = "button";
-            autoBtn.className = "btn-card-action btn-card-auto";
-            autoBtn.title = "辞書（Wiktionary / Wikipedia）から意味を自動取得";
-            autoBtn.textContent = "辞書";
-            autoBtn.addEventListener("click", function() {
-                autoBtn.textContent = "取得中...";
-                autoBtn.disabled = true;
-                fetchWordMeaningCandidates(item.word).then(function(candidates) {
-                    if (candidates && candidates.length > 0) {
-                        if (shouldConfirmAutoMeaning()) {
-                            autoBtn.textContent = "辞書";
-                            autoBtn.disabled = false;
-                            openMeaningConfirmQueue([{
-                                wordId: item.id,
-                                bookId: item.bookId,
-                                word: item.word,
-                                candidates: candidates
-                            }], function() {
-                                saveAllData(false);
-                                refreshUI();
-                            });
-                        } else {
-                            var target = getWordItemById(item.id);
-                            if (target) {
-                                target.meaning = cleanMeaning(candidates[0]);
-                                target.isAutoMeaning = true;
-                                target.noMeaningNeeded = false;
-                                saveAllData(false);
-                                refreshUI();
-                            }
-                        }
-                    } else {
-                        autoBtn.textContent = "該当なし";
-                        setTimeout(function() {
-                            startInlineEdit(item.id, false);
-                        }, 600);
-                    }
-                });
-            });
-            actions.appendChild(autoBtn);
-        }
-
         var editBtn = document.createElement("button");
         editBtn.type = "button";
-        editBtn.className = isCompleted ? "btn-card-action" : "btn-card-action btn-card-add";
+        editBtn.className = "btn-card-action btn-card-edit-icon";
         editBtn.title = "単語や意味を編集";
-        editBtn.textContent = isCompleted ? "編集" : "編集 / ＋意味";
+        editBtn.setAttribute("aria-label", "編集");
+        var editSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        editSvg.setAttribute("class", "icon-line");
+        editSvg.setAttribute("viewBox", "0 0 16 16");
+        editSvg.setAttribute("aria-hidden", "true");
+        var editPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        editPath.setAttribute("d", "M11.3 2.5a1.5 1.5 0 0 1 2.2 2.2L5.6 12.6 2.5 13.5l.9-3.1 7.9-7.9z");
+        editSvg.appendChild(editPath);
+        editBtn.appendChild(editSvg);
         editBtn.addEventListener("click", function() {
             startInlineEdit(item.id, false);
         });
         actions.appendChild(editBtn);
-
-        if (!isCompleted) {
-            var knownBtn = document.createElement("button");
-            knownBtn.type = "button";
-            knownBtn.className = "btn-card-action btn-card-known";
-            knownBtn.title = "意味不要（分かる単語）として完了にする";
-            knownBtn.textContent = "✓";
-            knownBtn.addEventListener("click", function() {
-                markWordAsKnown(item);
-            });
-            actions.appendChild(knownBtn);
-        }
     }
 
     top.appendChild(actions);
     card.appendChild(top);
-
-    var sourceText = getSourceTagText(item.bookId);
-    if (sourceText) {
-        var sourceTag = document.createElement("div");
-        sourceTag.className = "word-source";
-        var b = getBookById(item.bookId);
-        if (b) {
-            var sDot = document.createElement("span");
-            sDot.className = "word-source-dot";
-            var cInfo = getBookCoverInfo(b);
-            sDot.style.backgroundColor = (cInfo.type === "color") ? cInfo.value : getDeterministicBookColor(b.title);
-            sourceTag.appendChild(sDot);
-        }
-        var sTextNode = document.createElement("span");
-        sTextNode.textContent = sourceText;
-        sourceTag.appendChild(sTextNode);
-        card.appendChild(sourceTag);
-    }
 
     if (isEditing) {
         var editBox = document.createElement("div");
@@ -883,6 +816,24 @@ function createWordCardElement(item) {
         }
     }
 
+    var sourceText = getSourceTagText(item.bookId);
+    if (sourceText) {
+        var sourceTag = document.createElement("div");
+        sourceTag.className = "word-source";
+        var b = getBookById(item.bookId);
+        if (b) {
+            var sDot = document.createElement("span");
+            sDot.className = "word-source-dot";
+            var cInfo = getBookCoverInfo(b);
+            sDot.style.backgroundColor = (cInfo.type === "color") ? cInfo.value : getDeterministicBookColor(b.title);
+            sourceTag.appendChild(sDot);
+        }
+        var sTextNode = document.createElement("span");
+        sTextNode.textContent = sourceText;
+        sourceTag.appendChild(sTextNode);
+        card.appendChild(sourceTag);
+    }
+
     return card;
 }
 
@@ -937,7 +888,7 @@ function renderWordCards(filterKeyword) {
     }
 
     if (filteredCountElem) {
-        filteredCountElem.textContent = displayList.length + " 件";
+        filteredCountElem.textContent = "(" + displayList.length + ")";
     }
 
     container.textContent = "";

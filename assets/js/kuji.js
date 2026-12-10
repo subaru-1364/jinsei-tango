@@ -25,6 +25,15 @@ function resetDrawDeck() {
     }
 }
 
+function closeDrawResult() {
+    if (isDrawing) return;
+    var resultBox = document.getElementById("draw-result");
+    if (resultBox) {
+        resultBox.style.display = "none";
+        resultBox.classList.remove("popping");
+    }
+}
+
 function getActiveDrawPool() {
     // 選択中の本に関わらず、常に全登録単語から抽選
     return wordList;

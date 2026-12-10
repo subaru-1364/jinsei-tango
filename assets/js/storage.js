@@ -947,29 +947,47 @@ function initFirebase() {
     }
 }
 
-function updateAuthUI(user) {
+function syncHeaderStatusUI(text, isSynced, detailTitle) {
     var statusElem = document.getElementById("sync-status");
+    var statusBtn = document.getElementById("sync-status-btn");
+    var menuInfo = document.getElementById("settings-menu-sync-info");
+
+    if (statusElem) {
+        statusElem.textContent = text;
+        statusElem.className = isSynced ? "sync-status synced" : "sync-status";
+        if (typeof detailTitle === "string") {
+            statusElem.title = detailTitle;
+        }
+    }
+    var tooltipText = (statusElem && statusElem.title)
+        ? (text + "（" + statusElem.title + "）")
+        : text;
+    if (statusBtn) {
+        statusBtn.classList.toggle("is-synced", Boolean(isSynced));
+        statusBtn.title = tooltipText;
+        statusBtn.setAttribute("aria-label", "同期状態: " + tooltipText);
+    }
+    if (menuInfo) {
+        menuInfo.textContent = tooltipText;
+    }
+}
+
+function updateAuthUI(user) {
     var btnElem = document.getElementById("auth-btn");
-    if (!statusElem || !btnElem) return;
+    if (!btnElem) return;
 
     if (user) {
-        statusElem.textContent = "同期中";
-        statusElem.className = "sync-status synced";
-        statusElem.title = user.email ? ("ログイン中: " + user.email) : "";
+        var detail = user.email ? ("ログイン中: " + user.email) : "";
+        syncHeaderStatusUI("同期中", true, detail);
         btnElem.textContent = "ログアウト";
     } else {
-        statusElem.textContent = "未ログイン";
-        statusElem.className = "sync-status";
-        statusElem.title = "";
+        syncHeaderStatusUI("未ログイン", false, "");
         btnElem.textContent = "ログイン";
     }
 }
 
 function updateSyncStatus(text, isSynced) {
-    var statusElem = document.getElementById("sync-status");
-    if (!statusElem) return;
-    statusElem.textContent = text;
-    statusElem.className = isSynced ? "sync-status synced" : "sync-status";
+    syncHeaderStatusUI(text, isSynced);
 }
 
 function handleAuthClick() {

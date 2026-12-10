@@ -32,6 +32,42 @@ function setGateVisibility(isLoggedIn, messageText, showButton) {
     }
 }
 
+function closeSettingsMenu() {
+    var menu = document.getElementById("header-settings-menu");
+    var btn = document.getElementById("settings-menu-btn");
+    if (menu) menu.style.display = "none";
+    if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function toggleSettingsMenu(event) {
+    if (event) event.stopPropagation();
+    closeSyncTooltip();
+    var menu = document.getElementById("header-settings-menu");
+    var btn = document.getElementById("settings-menu-btn");
+    if (!menu || !btn) return;
+    var willOpen = (menu.style.display === "none" || menu.style.display === "");
+    menu.style.display = willOpen ? "flex" : "none";
+    btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+}
+
+function handleAuthFromMenu() {
+    closeSettingsMenu();
+    handleAuthClick();
+}
+
+function closeSyncTooltip() {
+    var wrap = document.querySelector(".sync-status-wrap");
+    if (wrap) wrap.classList.remove("is-tooltip-open");
+}
+
+function toggleSyncTooltip(event) {
+    if (event) event.stopPropagation();
+    closeSettingsMenu();
+    var wrap = document.querySelector(".sync-status-wrap");
+    if (!wrap) return;
+    wrap.classList.toggle("is-tooltip-open");
+}
+
 function enterLocalPreviewMode() {
     sessionStorage.setItem("kuji_local_preview", "1");
     setGateVisibility(true, "", false);
@@ -106,8 +142,21 @@ window.addEventListener("DOMContentLoaded", function() {
         });
     }
 
+    document.addEventListener("click", function(e) {
+        var menuWrap = document.querySelector(".settings-menu-wrap");
+        if (menuWrap && !menuWrap.contains(e.target)) {
+            closeSettingsMenu();
+        }
+        var syncWrap = document.querySelector(".sync-status-wrap");
+        if (syncWrap && !syncWrap.contains(e.target)) {
+            closeSyncTooltip();
+        }
+    });
+
     window.addEventListener("keydown", function(e) {
         if (e.key === "Escape") {
+            closeSettingsMenu();
+            closeSyncTooltip();
             var bsm = document.getElementById("book-search-modal");
             if (bsm && bsm.style.display !== "none") {
                 closeBookSearchModal();

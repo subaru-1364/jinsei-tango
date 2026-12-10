@@ -8,7 +8,7 @@
     --primary-color: #18181b;
     --primary-hover: #27272a;
     --border-color: #e2e0d8;
-    --card-shadow: 0 2px 6px rgba(24, 24, 27, 0.04), 0 1px 2px rgba(24, 24, 27, 0.03);
+    --card-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
     --radius-card: 8px;
     --radius-btn: 6px;
 }
@@ -55,16 +55,16 @@ body {
 .app-wrapper {
     max-width: 780px;
     margin: 0 auto;
-    padding: 1.25rem 1.25rem 3rem;
+    padding: 0.9rem 1.25rem 3rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.65rem;
 }
 
 .app-main {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.65rem;
     width: 100%;
 }
 
@@ -126,8 +126,8 @@ html.auth-hint-pending #gate-local-btn {
 .book-shelf-card {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
-    padding: 0.75rem 1rem !important;
+    gap: 0.45rem;
+    padding: 0.6rem 0.95rem !important;
 }
 
 .book-shelf-top {
@@ -135,28 +135,29 @@ html.auth-hint-pending #gate-local-btn {
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 .book-shelf-actions {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.15rem;
     margin-left: auto;
 }
 
-/* 本棚ヘッダーの操作ツールボタン（フラット・文字リンク型：タブのブロックと明確に区別） */
+/* 本棚ヘッダーの操作ツールボタン（アイコンのみの控えめなアクション） */
 .btn-shelf-action {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.25rem;
-    padding: 0.22rem 0.5rem;
+    padding: 0.22rem 0.45rem;
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--text-muted);
     border: none;
-    border-radius: 4px;
+    border-radius: 6px;
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -164,12 +165,20 @@ html.auth-hint-pending #gate-local-btn {
     flex-shrink: 0;
 }
 
+.btn-shelf-action.btn-shelf-icon {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+}
+
 .btn-shelf-action:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: rgba(24, 24, 27, 0.06);
     color: var(--text-primary);
 }
 
 .btn-shelf-action.active {
+    width: auto;
+    padding: 0.22rem 0.55rem;
     background: #fef3c7;
     color: #92400e;
     font-weight: 700;
@@ -180,9 +189,9 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .btn-shelf-action svg {
-    width: 13px;
-    height: 13px;
-    opacity: 0.85;
+    width: 14px;
+    height: 14px;
+    opacity: 0.9;
 }
 
 .btn-shelf-action:hover svg {
@@ -314,14 +323,19 @@ html.auth-hint-pending #gate-local-btn {
     gap: 0.35rem;
     overflow-x: auto;
     overflow-y: hidden;
-    padding-bottom: 0.35rem;
+    padding-bottom: 0.25rem;
+    scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
-    scrollbar-color: #dcdad0 transparent;
+    scrollbar-color: transparent transparent;
+}
+
+.book-tabs:hover {
+    scrollbar-color: rgba(24, 24, 27, 0.18) transparent;
 }
 
 .book-tabs::-webkit-scrollbar {
-    height: 4px;
+    height: 3px;
 }
 
 .book-tabs::-webkit-scrollbar-track {
@@ -329,12 +343,17 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .book-tabs::-webkit-scrollbar-thumb {
-    background: #dcdad0;
+    background: transparent;
     border-radius: 999px;
+    transition: background-color 0.2s ease;
+}
+
+.book-tabs:hover::-webkit-scrollbar-thumb {
+    background: rgba(24, 24, 27, 0.18);
 }
 
 .book-tabs::-webkit-scrollbar-thumb:hover {
-    background: #b8b5a8;
+    background: rgba(24, 24, 27, 0.32);
 }
 
 .book-tabs.is-reordering {
@@ -347,17 +366,17 @@ html.auth-hint-pending #gate-local-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.28rem 0.5rem;
+    padding: 0.28rem 0.55rem;
     font-family: inherit;
     font-size: 0.78rem;
     font-weight: 600;
     color: var(--text-secondary);
     background-color: #f4f3ef;
-    border: 1px solid #dcdad0;
-    border-radius: 5px;
+    border: 1.5px solid #e2e0d8;
+    border-radius: 6px;
     cursor: pointer;
-    transition: all 0.15s;
-    max-width: 140px;
+    transition: all 0.14s ease;
+    max-width: 148px;
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -374,7 +393,7 @@ html.auth-hint-pending #gate-local-btn {
 
 .book-tab.active .book-tab-color-dot {
     border-color: rgba(0, 0, 0, 0.35);
-    box-shadow: 0 0 0 1.2px #ffffff;
+    box-shadow: none;
 }
 
 .book-tab-title {
@@ -400,7 +419,7 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .book-tab.is-pinned.active {
-    border-color: var(--primary-color);
+    border-color: #222222;
 }
 
 .book-tab-divider {
@@ -417,7 +436,7 @@ html.auth-hint-pending #gate-local-btn {
     font-size: 0.72rem;
     font-weight: 600;
     padding: 0.05rem 0.35rem;
-    background: rgba(0, 0, 0, 0.06);
+    background: rgba(0, 0, 0, 0.05);
     border-radius: 999px;
     line-height: 1.2;
 }
@@ -428,14 +447,16 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .book-tab.active {
-    background-color: var(--primary-color);
-    color: #ffffff;
-    border-color: var(--primary-color);
+    background-color: #ffffff;
+    color: #222222;
+    border: 1.5px solid #222222;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+    font-weight: 700;
 }
 
 .book-tab.active .book-tab-count {
-    background: rgba(255, 255, 255, 0.25);
-    color: #ffffff;
+    background: #f4f3ef;
+    color: #222222;
 }
 
 .book-tab[draggable="true"] {
@@ -734,19 +755,20 @@ html.auth-hint-pending #gate-local-btn {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.25rem 0;
-    gap: 0.75rem;
+    padding: 0.15rem 0;
+    gap: 0.5rem;
 }
 
 .header-content {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.55rem;
+    min-width: 0;
 }
 
 .app-icon {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     border-radius: 6px;
     border: 1px solid var(--border-color);
     object-fit: cover;
@@ -754,7 +776,7 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .app-title {
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     font-weight: 700;
     color: var(--text-primary);
     margin: 0;
@@ -765,49 +787,140 @@ html.auth-hint-pending #gate-local-btn {
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
+    gap: 0.35rem;
+    flex-wrap: nowrap;
     justify-content: flex-end;
+    flex-shrink: 0;
 }
 
-.auth-bar {
+.sync-status-wrap,
+.settings-menu-wrap {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    background: #ffffff;
-    border: 1px solid #d4d2c8;
-    border-radius: var(--radius-btn);
-    padding: 0.22rem 0.5rem;
-    box-shadow: 0 1px 0 rgba(24, 24, 27, 0.06);
+}
+
+.header-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.header-icon-btn:hover {
+    background: rgba(24, 24, 27, 0.06);
+    color: var(--text-primary);
+}
+
+.header-icon-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.sync-indicator {
+    color: var(--text-muted);
+}
+
+.sync-indicator .sync-icon-check {
+    display: none;
+}
+
+.sync-indicator .sync-icon-pending {
+    display: block;
+}
+
+.sync-indicator.is-synced {
+    color: #15803d;
+}
+
+.sync-indicator.is-synced .sync-icon-check {
+    display: block;
+}
+
+.sync-indicator.is-synced .sync-icon-pending {
+    display: none;
 }
 
 .sync-status {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    padding: 0.32rem 0.6rem;
+    background: #ffffff;
+    border: 1px solid #d4d2c8;
+    border-radius: 6px;
+    box-shadow: 0 2px 6px rgba(24, 24, 27, 0.08);
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--text-secondary);
     white-space: nowrap;
+    z-index: 220;
+    pointer-events: none;
 }
 
 .sync-status.synced {
     color: #15803d;
 }
 
-.btn-auth {
-    background: #f4f3ef;
-    color: var(--text-primary);
-    border: 1px solid #d4d2c8;
-    border-radius: 4px;
-    padding: 0.22rem 0.55rem;
-    font-size: 0.74rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-    white-space: nowrap;
+.sync-status-wrap:hover .sync-status,
+.sync-status-wrap.is-tooltip-open .sync-status {
+    display: block;
 }
 
-.btn-auth:hover {
-    background: #e7e5de;
-    border-color: #a1a1aa;
+.header-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 175px;
+    background: #ffffff;
+    border: 1px solid #d4d2c8;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(24, 24, 27, 0.08);
+    padding: 0.35rem;
+    flex-direction: column;
+    gap: 0.2rem;
+    z-index: 250;
+}
+
+.header-menu-info {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    padding: 0.32rem 0.55rem;
+    border-bottom: 1px solid #eceae2;
+    word-break: break-word;
+    line-height: 1.35;
+}
+
+.header-menu-item {
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    padding: 0.45rem 0.55rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.header-menu-item:hover {
+    background: #f4f3ef;
+}
+
+.btn-add-word .btn-label-short {
+    display: none;
 }
 
 .edit-header-top {
@@ -821,17 +934,17 @@ html.auth-hint-pending #gate-local-btn {
 .btn-nav {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.45rem 0.9rem;
-    font-size: 0.82rem;
-    font-weight: 600;
+    gap: 0.3rem;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8rem;
+    font-weight: 700;
     color: #ffffff;
     background: var(--primary-color);
     border: 1px solid var(--primary-color);
     border-radius: var(--radius-btn);
     box-shadow: 0 2px 0 #000000;
     text-decoration: none;
-    transition: all 0.12s;
+    transition: all 0.12s ease;
 }
 
 .icon-line {
@@ -869,11 +982,13 @@ html.auth-hint-pending #gate-local-btn {
 
 .btn-nav:hover {
     background: var(--primary-hover);
+    border-color: var(--primary-hover);
     transform: translateY(-1px);
     box-shadow: 0 3px 0 #000000;
 }
 
 .btn-nav:active {
+    background: #09090b;
     transform: translateY(1px);
     box-shadow: 0 1px 0 #000000;
 }
@@ -882,8 +997,8 @@ html.auth-hint-pending #gate-local-btn {
 .card {
     background: var(--card-bg);
     border-radius: var(--radius-card);
-    border: 1px solid #d4d2c8;
-    box-shadow: 0 3px 0 rgba(24, 24, 27, 0.06), 0 4px 12px rgba(24, 24, 27, 0.03);
+    border: 1px solid #dcdad0;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
     padding: 1rem 1.15rem;
 }
 
@@ -898,7 +1013,7 @@ html.auth-hint-pending #gate-local-btn {
     letter-spacing: 0.01em;
 }
 
-/* 単語ガチャ（主張を抑えた控えめなサブバー設計） */
+/* 単語ガチャ（破線枠の中に白い結果カードを収める構造） */
 .draw-section {
     background: #faf9f5;
     border: 1px dashed #ccc9be;
@@ -914,6 +1029,7 @@ html.auth-hint-pending #gate-local-btn {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
 }
 
 .sub-title {
@@ -927,38 +1043,78 @@ html.auth-hint-pending #gate-local-btn {
 
 .btn-draw-compact {
     width: auto !important;
-    padding: 0.3rem 0.85rem !important;
-    font-size: 0.78rem !important;
-    font-weight: 600;
-    color: var(--text-primary);
-    background: #ffffff;
-    border: 1px solid #c8c5b9;
+    padding: 0.32rem 0.95rem !important;
+    font-size: 0.8rem !important;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--primary-color);
+    border: 1px solid #09090b;
     border-radius: var(--radius-btn);
-    box-shadow: 0 1px 0 rgba(24, 24, 27, 0.08);
+    box-shadow: 0 2px 0 #09090b;
     cursor: pointer;
-    transition: all 0.12s;
+    transition: all 0.12s ease;
 }
 
 .btn-draw-compact:hover:not(:disabled) {
-    background: #f4f3ef;
-    border-color: var(--text-primary);
+    background: var(--primary-hover);
+    border-color: #09090b;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 #09090b;
 }
 
 .btn-draw-compact:active:not(:disabled) {
+    background: #09090b;
     transform: translateY(1px);
-    box-shadow: none;
+    box-shadow: 0 1px 0 #09090b;
 }
 
 .draw-result-box {
+    position: relative;
+    overflow: hidden;
     background: #ffffff;
     border: 1px solid #dcdad0;
-    border-left: 3px solid var(--accent-vermilion);
     border-radius: 6px;
-    padding: 0.55rem 0.85rem;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
+    padding: 0.6rem 2.1rem 0.6rem 0.95rem;
     text-align: left;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.3rem;
+}
+
+.draw-result-box::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background-color: var(--accent-vermilion);
+}
+
+.draw-result-close-btn {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.draw-result-close-btn:hover {
+    background: #f4f3ef;
+    color: var(--text-primary);
 }
 
 .draw-result-box.popping {
@@ -966,17 +1122,18 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .result-word {
-    font-size: 1.15rem;
+    font-size: 1.12rem;
     font-weight: 700;
     color: var(--text-primary);
     line-height: 1.3;
+    word-break: break-word;
 }
 
 .result-meaning {
-    font-size: 0.82rem;
+    font-size: 0.84rem;
     color: var(--text-secondary);
-    line-height: 1.45;
-    margin-top: 0.2rem;
+    line-height: 1.48;
+    margin-top: 0.15rem;
     display: block;
 }
 
@@ -984,11 +1141,16 @@ html.auth-hint-pending #gate-local-btn {
     display: none;
 }
 
-/* 単語一覧・検索 */
-.list-card {
+/* 単語一覧・検索（PCは白い外枠カード、スマホは外枠なし） */
+.list-section.list-card {
+    background: var(--card-bg);
+    border: 1px solid #dcdad0;
+    border-radius: var(--radius-card);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
+    padding: 1rem 1.15rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.7rem;
 }
 
 .list-header {
@@ -1013,8 +1175,8 @@ html.auth-hint-pending #gate-local-btn {
     display: inline-flex;
     align-items: center;
     flex-shrink: 0;
-    background-color: var(--bg-color);
-    border: 1px solid var(--border-color);
+    background-color: #e7e5de;
+    border: 1px solid #d4d2c8;
     border-radius: var(--radius-btn);
     padding: 2px;
     gap: 2px;
@@ -1026,13 +1188,13 @@ html.auth-hint-pending #gate-local-btn {
     background: transparent;
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 0.78rem;
-    font-weight: 500;
-    padding: 0.25rem 0.55rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.22rem 0.55rem;
     border-radius: 4px;
     cursor: pointer;
     line-height: 1.2;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
     white-space: nowrap;
 }
 
@@ -1041,16 +1203,24 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .sort-seg-btn.active {
-    background-color: var(--primary-color);
-    color: #ffffff;
-    font-weight: 600;
+    background-color: #ffffff;
+    color: var(--text-primary);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
+    font-weight: 700;
 }
 
 
 .list-title-wrap {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    align-items: baseline;
+    gap: 0.35rem;
+}
+
+.list-count-text {
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.01em;
 }
 
 .count-badge {
@@ -1084,14 +1254,15 @@ html.auth-hint-pending #gate-local-btn {
 
 .search-box input {
     width: 100%;
-    padding: 0.52rem 0.8rem 0.52rem 2.1rem;
+    padding: 0.5rem 0.8rem 0.5rem 2.1rem;
     font-family: inherit;
     font-size: 16px;
+    color: var(--text-primary);
     border: 1px solid #d4d2c8;
     border-radius: 6px;
     background-color: #f9f8f5;
     box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.03);
-    transition: all 0.15s;
+    transition: all 0.15s ease;
 }
 
 .search-box input:focus {
@@ -1101,11 +1272,11 @@ html.auth-hint-pending #gate-local-btn {
     outline: none;
 }
 
-/* 単語カードリスト（インデックスカード風デザイン） */
+/* 単語カードリスト */
 .word-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 0.6rem;
+    gap: 0.75rem;
 }
 
 .word-card {
@@ -1113,13 +1284,13 @@ html.auth-hint-pending #gate-local-btn {
     overflow: hidden;
     background-color: #ffffff;
     border: 1px solid #dcdad0;
-    border-radius: 6px;
-    padding: 0.45rem 0.7rem 0.45rem 0.82rem;
-    box-shadow: 0 2px 0 rgba(24, 24, 27, 0.04);
-    transition: all 0.15s ease;
+    border-radius: 7px;
+    padding: 0.8rem 0.9rem 0.8rem 1rem;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
+    transition: all 0.14s ease;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 0;
 }
 
@@ -1129,7 +1300,7 @@ html.auth-hint-pending #gate-local-btn {
     left: 0;
     top: 0;
     bottom: 0;
-    width: 3px;
+    width: 4px;
     background-color: #18181b;
     transition: background-color 0.15s ease;
 }
@@ -1141,10 +1312,11 @@ html.auth-hint-pending #gate-local-btn {
 .word-card:hover {
     border-color: #b8b5a8;
     transform: translateY(-1px);
-    box-shadow: 0 3px 0 rgba(24, 24, 27, 0.07), 0 4px 10px rgba(24, 24, 27, 0.04);
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
 }
 
-.word-card:hover::before {
+.word-card:hover::before,
+.word-card.is-editing::before {
     background-color: var(--accent-vermilion);
 }
 
@@ -1152,17 +1324,18 @@ html.auth-hint-pending #gate-local-btn {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.35rem;
+    gap: 0.45rem;
     margin-bottom: 0;
 }
 
 .word-term {
-    font-size: 0.95rem;
+    font-size: 1.08rem;
     font-weight: 700;
     color: var(--text-primary);
     word-break: break-word;
     overflow-wrap: anywhere;
-    line-height: 1.3;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
 }
 
 .card-actions {
@@ -1182,6 +1355,21 @@ html.auth-hint-pending #gate-local-btn {
     border-radius: 4px;
     transition: color 0.15s, background-color 0.15s;
     white-space: nowrap;
+}
+
+.btn-card-edit-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: var(--text-muted);
+}
+
+.btn-card-edit-icon svg {
+    width: 13px;
+    height: 13px;
 }
 
 .btn-card-add {
@@ -1326,13 +1514,13 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 .word-desc {
-    font-size: 0.82rem;
+    font-size: 0.83rem;
     color: var(--text-secondary);
-    line-height: 1.45;
+    line-height: 1.5;
     word-break: break-word;
     overflow-wrap: anywhere;
-    margin: 0.2rem 0 0;
-    padding-top: 0.35rem;
+    margin: 0.35rem 0 0;
+    padding-top: 0.4rem;
     border-top: 1px dashed #e5e3dc;
 }
 
@@ -1531,11 +1719,11 @@ html.auth-hint-pending #gate-local-btn {
     font-weight: 600;
     color: #ffffff;
     background-color: var(--primary-color);
-    border: 1px solid #09090b;
+    border: 1px solid var(--primary-color);
     border-radius: 6px;
     cursor: pointer;
-    box-shadow: 0 1px 0 #09090b;
-    transition: all 0.15s;
+    box-shadow: none;
+    transition: background-color 0.15s ease;
     white-space: nowrap;
 }
 
@@ -1627,12 +1815,13 @@ html.auth-hint-pending #gate-local-btn {
     border-radius: var(--radius-btn);
     box-shadow: 0 2px 0 #09090b;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: all 0.12s ease;
     white-space: nowrap;
 }
 
 .btn-primary:hover:not(:disabled) {
     background-color: var(--primary-hover);
+    border-color: #09090b;
     transform: translateY(-1px);
     box-shadow: 0 3px 0 #09090b;
 }
@@ -1848,33 +2037,64 @@ html.auth-hint-pending #gate-local-btn {
 }
 
 @media (max-width: 600px) {
+    body {
+        background-image:
+            radial-gradient(at 15% 0%, rgba(224, 79, 51, 0.05) 0px, transparent 45%),
+            radial-gradient(at 85% 100%, rgba(24, 24, 27, 0.04) 0px, transparent 50%);
+        background-size: 100% 100%, 100% 100%;
+    }
+    .list-section.list-card {
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 0.15rem 0 0;
+        gap: 0.6rem;
+    }
+    .list-header {
+        padding-bottom: 0.1rem;
+        border-bottom: none;
+    }
+    .search-box input {
+        background-color: #ffffff;
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
+    }
     .app-wrapper {
-        padding: 0.85rem 0.75rem 2.2rem;
-        gap: 0.65rem;
+        padding: 0.7rem 0.85rem 2.2rem;
+        gap: 0.55rem;
+    }
+    .app-main {
+        gap: 0.55rem;
     }
     .app-header {
-        flex-wrap: wrap;
-        gap: 0.5rem;
+        flex-wrap: nowrap;
+        gap: 0.4rem;
+        padding: 0.1rem 0;
     }
     .app-icon {
-        width: 32px;
-        height: 32px;
+        width: 30px;
+        height: 30px;
     }
     .app-title {
-        font-size: 1.05rem;
+        font-size: 1.02rem;
         white-space: nowrap;
     }
     .header-actions {
-        display: contents;
-    }
-    .auth-bar {
-        margin-left: auto;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.25rem;
     }
     .app-header .btn-nav {
-        width: 100%;
+        width: auto;
         justify-content: center;
-        padding: 0.52rem 0.9rem;
-        font-size: 0.85rem;
+        padding: 0.36rem 0.68rem;
+        font-size: 0.78rem;
+    }
+    .btn-add-word .btn-label-full {
+        display: none;
+    }
+    .btn-add-word .btn-label-short {
+        display: inline;
     }
     .quick-add-header {
         flex-direction: column;
@@ -1930,42 +2150,48 @@ html.auth-hint-pending #gate-local-btn {
     }
     .word-list {
         grid-template-columns: 1fr;
-        gap: 0.5rem;
+        gap: 0.65rem;
     }
     .word-card {
-        padding: 0.55rem 0.75rem;
+        padding: 0.78rem 0.85rem 0.78rem 0.95rem;
     }
     .word-term {
-        font-size: 0.95rem;
+        font-size: 1.06rem;
     }
     .word-desc {
-        font-size: 0.82rem;
-        margin-top: 0.2rem;
-        padding-top: 0.3rem;
+        font-size: 0.83rem;
+        margin-top: 0.32rem;
+        padding-top: 0.36rem;
     }
-    /* スマホ向け本棚・タブ・ボタンのサイズ拡大 */
+    /* スマホ向け本棚・タブ・ボタンのサイズ調整 */
     .book-shelf-card {
-        padding: 0.75rem 0.75rem !important;
-        gap: 0.65rem;
+        padding: 0.55rem 0.75rem !important;
+        gap: 0.45rem;
     }
     .book-shelf-top {
         gap: 0.4rem;
     }
-    .btn-shelf-action {
-        padding: 0.35rem 0.5rem;
-        font-size: 0.82rem;
+    .btn-shelf-action.btn-shelf-icon {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+    }
+    .btn-shelf-action.active {
+        width: auto;
+        padding: 0.28rem 0.6rem;
+        font-size: 0.8rem;
     }
     .btn-shelf-action svg {
-        width: 14px;
-        height: 14px;
+        width: 15px;
+        height: 15px;
     }
     .book-tabs {
-        gap: 0.45rem;
-        padding-bottom: 0.45rem;
+        gap: 0.4rem;
+        padding-bottom: 0.3rem;
     }
     .book-tab {
-        padding: 0.45rem 0.75rem;
-        font-size: 0.88rem;
+        padding: 0.4rem 0.68rem;
+        font-size: 0.84rem;
         max-width: 170px;
         border-radius: 6px;
     }
@@ -2192,14 +2418,14 @@ html.auth-hint-pending #gate-local-btn {
     color: var(--text-secondary);
 }
 
-/* 出典（本・書籍名）表示：控えめに */
+/* 出典（本・書籍名）表示：カード最下部に控えめに配置 */
 .word-source {
     display: inline-flex;
     align-items: center;
     gap: 0.32rem;
-    margin-top: 0.2rem;
-    font-size: 0.68rem;
-    color: #a1a1aa;
+    margin-top: 0.38rem;
+    font-size: 0.7rem;
+    color: var(--text-muted);
     line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2263,21 +2489,23 @@ html.auth-hint-pending #gate-local-btn {
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-secondary);
-    background-color: #f4f3ef;
+    background-color: #ffffff;
     border: 1px solid #dcdad0;
     border-radius: 5px;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .edit-page-btn:hover {
     color: var(--text-primary);
-    background-color: #eae8e0;
+    background-color: #f4f3ef;
 }
 
 .edit-page-btn.active {
-    background-color: var(--primary-color);
-    color: #ffffff;
-    border-color: var(--primary-color);
+    background-color: #e7e5de;
+    color: var(--text-primary);
+    border-color: #71717a;
+    font-weight: 700;
 }
 
 /* ページ番号を中央寄せ */
