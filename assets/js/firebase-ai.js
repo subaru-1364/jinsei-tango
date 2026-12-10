@@ -26,12 +26,11 @@ function getPrimaryModel() {
     const ai = getFirebaseAiInstance();
     if (!ai) return null;
     cachedPrimaryModel = getGenerativeModel(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-3.5-flash-lite",
         generationConfig: {
             temperature: 0.2,
             maxOutputTokens: 512,
-            responseMimeType: "application/json",
-            thinkingConfig: { thinkingBudget: 0 }
+            responseMimeType: "application/json"
         }
     });
     return cachedPrimaryModel;
@@ -42,7 +41,7 @@ function getFallbackModel() {
     const ai = getFirebaseAiInstance();
     if (!ai) return null;
     cachedFallbackModel = getGenerativeModel(ai, {
-        model: "gemini-2.5-flash",
+        model: "gemini-3.5-flash-lite",
         generationConfig: {
             temperature: 0.2,
             maxOutputTokens: 1024
