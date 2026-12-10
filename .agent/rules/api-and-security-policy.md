@@ -13,7 +13,11 @@ description: API利用方針・APIキー管理・課金防止およびセキュ�
 
 2. **APIキーの管理方針**
    - 秘密鍵（Secret Key / 課金紐付きAPIキー）をフロントエンドのJavaScript・HTML・Gitリポジトリ内に絶対に記述・コミットしてはならない。
-   - `assets/main.js` 内の `firebaseConfig.apiKey` は Firebase クライアント識別用の公開IDであり、セキュリティは以下によって担保する：
+   - **Firebase AI Logic（Gemini Developer API / Sparkプラン無料枠）**を補助辞書として利用する場合は、以下を厳守すること：
+     - 課金不要の Spark プラン（Gemini Developer API プロバイダー）のみを使用し、Vertex AI（Blazeプラン必須）は使用しない。
+     - 別途の Gemini 秘密キーをコードに書かず、`firebaseConfig` を経由した Firebase AI Logic SDK のみを利用する。
+     - 上限到達やエラー時は通常辞書（Wiktionary / Wikipedia）のみにフォールバックする。
+   - `assets/js/config.js` 内の `firebaseConfig.apiKey` は Firebase クライアント識別用の公開IDであり、セキュリティは以下によって担保する：
      - Firebase Authentication の「承認済みドメイン（`subaru-1364.github.io`, `localhost`）」によるオリジン制限
      - Firebase Realtime Database のセキュリティルール（`auth != null && auth.uid === $uid`）による本人データ以外の読み書き遮断
      - Firebase Sparkプラン（完全無料枠・自動課金なし）の維持

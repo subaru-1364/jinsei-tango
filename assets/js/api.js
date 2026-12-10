@@ -1017,15 +1017,14 @@ function extractJapaneseTranslationsFromEnWiktionary(wikitext) {
                 if (jaWords.length >= 4) break;
             }
             if (jaWords.length > 0) {
-                var joined = jaWords.join("、");
-                var entry = currentGloss ? (joined + "（" + currentGloss + "）") : joined;
+                var entry = jaWords.join("、");
                 if (entry.length > MEANING_MAX_DISPLAY_LEN) {
                     entry = entry.slice(0, MEANING_MAX_DISPLAY_LEN - 1) + "…";
                 }
                 if (results.indexOf(entry) === -1) {
                     results.push(entry);
                 }
-                if (results.length >= 2) break;
+                if (results.length >= 3) break;
             }
         }
     }
@@ -1080,13 +1079,13 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
                 inNonDefSection = false;
                 inMeaningSection = false;
             }
-            if (wikiLang === "ja" && targetHasKanji && !wordReading) {
+            if (targetHasKanji && !wordReading) {
                 wordReading = extractReadingFromWiktionaryLine(line);
             }
             continue;
         }
 
-        if (wikiLang === "ja" && targetHasKanji && !wordReading) {
+        if (targetHasKanji && !wordReading) {
             var lineReading = extractReadingFromWiktionaryLine(line);
             if (lineReading) {
                 wordReading = lineReading;
@@ -1132,8 +1131,8 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
         }
     }
 
-    if (wikiLang === "ja" && targetLang === "ja") {
-        if (readings.length > 0 && targetWord.length === 1) {
+    if (targetLang === "ja") {
+        if (wikiLang === "ja" && readings.length > 0 && targetWord.length === 1) {
             var readingStr = "【" + readings.join(" / ") + "】";
             if (results.length > 0) {
                 for (var r = 0; r < results.length; r++) {
@@ -1203,11 +1202,43 @@ function cleanWikipediaSummary(extractText, targetWord, wikiLang) {
 
 function wikitextHasHeadwordOrAlias(wikitext, term) {
     if (!wikitext || !term) return false;
-    var lines = wikitext.split("\n");
+    var lines = String(wikitext).split("\n");
+    var hasLangHeader = /^==[^=].*==$/m.test(wikitext);
+    var inJaSection = !hasLangHeader;
+    var inNonDefSection = false;
+
     for (var i = 0; i < lines.length; i++) {
         var l = lines[i].trim();
-        if (!l || l.charAt(0) === "#") continue;
-        if (l.indexOf(term) !== -1) return true;
+        if (!l) continue;
+
+        if (/^==[^=].*==$/.test(l)) {
+            inJaSection = isTargetLanguageHeader(l, "ja", "ja");
+            inNonDefSection = false;
+            continue;
+        }
+        if (!inJaSection) continue;
+
+        if (/^=+.*=+$/.test(l)) {
+            inNonDefSection = isNonDefinitionSubheader(l);
+            continue;
+        }
+        if (inNonDefSection || l.charAt(0) === "#") continue;
+
+        if (l.indexOf(term) === -1) continue;
+
+        // 見出し語太字・見出しテンプレート・明示的な表記行のみ一致とみなす（派生語・類義語・例文での言及は除外）
+        if (/'''[^']*'''/.test(l)) {
+            var boldMatches = l.match(/'''([^']+)'''/g) || [];
+            for (var b = 0; b < boldMatches.length; b++) {
+                if (boldMatches[b].indexOf(term) !== -1) return true;
+            }
+        }
+        if (/\{\{(?:ja-(?:noun|verb|adj|pos|phrase|kanjitab|r|l)|見出し語)\|/i.test(l)) {
+            return true;
+        }
+        if (/^\*+\s*(?:'''|\[\[)?(?:漢字|漢字表記|表記|別表記|異表記)(?:'''|\]\])?\s*[:：]/.test(l)) {
+            return true;
+        }
     }
     return false;
 }
@@ -1274,6 +1305,7 @@ function fetchWiktionaryDefinitionsByTitles(titlesList, requiredReading, origTar
     var targetLang = opts.targetLang || detectWordLanguage(origTargetWord || titlesList[0]);
     var followRefs = (opts.followRefs !== false);
     var includeEnTranslations = Boolean(opts.includeEnTranslations);
+    var japaneseTranslationsOnly = Boolean(opts.japaneseTranslationsOnly);
     var prefixTag = opts.prefixTag || "";
 
     var host = (wikiLang === "en") ? "en.wiktionary.org" : "ja.wiktionary.org";
@@ -1312,29 +1344,34 @@ function fetchWiktionaryDefinitionsByTitles(titlesList, requiredReading, origTar
                 var pageTitle = page.title || "";
 
                 // en.wiktionary.org の日本語訳（Translations）を優先抽出
-                if (wikiLang === "en" && targetLang === "en" && includeEnTranslations) {
+                var jaTransCount = 0;
+                if (wikiLang === "en" && targetLang === "en" && (includeEnTranslations || japaneseTranslationsOnly)) {
                     var jaTrans = extractJapaneseTranslationsFromEnWiktionary(rawWikitext);
+                    jaTransCount = jaTrans.length;
                     jaTrans.forEach(pushFound);
                 }
 
-                var defs = parseWiktionaryWikitext(rawWikitext, pageTitle, {
-                    wikiLang: wikiLang,
-                    targetLang: targetLang,
-                    prefixTag: prefixTag
-                });
-                var usePageTitleAsReading = Boolean(
-                    wikiLang === "ja" &&
-                    targetLang === "ja" &&
-                    origTargetWord &&
-                    hasKanjiChar(origTargetWord) &&
-                    isKanaReading(pageTitle)
-                );
-                defs.forEach(function(d) {
-                    var itemText = (usePageTitleAsReading && d.indexOf("【") !== 0) ? ("【" + pageTitle + "】 " + d) : d;
-                    pushFound(itemText);
-                });
+                var defs = [];
+                if (!japaneseTranslationsOnly) {
+                    defs = parseWiktionaryWikitext(rawWikitext, pageTitle, {
+                        wikiLang: wikiLang,
+                        targetLang: targetLang,
+                        prefixTag: prefixTag
+                    });
+                    var usePageTitleAsReading = Boolean(
+                        wikiLang === "ja" &&
+                        targetLang === "ja" &&
+                        origTargetWord &&
+                        hasKanjiChar(origTargetWord) &&
+                        isKanaReading(pageTitle)
+                    );
+                    defs.forEach(function(d) {
+                        var itemText = (usePageTitleAsReading && d.indexOf("【") !== 0) ? ("【" + pageTitle + "】 " + d) : d;
+                        pushFound(itemText);
+                    });
+                }
 
-                if (followRefs && defs.length === 0) {
+                if (followRefs && defs.length === 0 && jaTransCount === 0) {
                     var lemmas = extractWiktionaryLemmaTargets(rawWikitext, targetLang, wikiLang);
                     lemmas.forEach(function(lm) {
                         if (titlesList.indexOf(lm) === -1) {
@@ -1350,6 +1387,7 @@ function fetchWiktionaryDefinitionsByTitles(titlesList, requiredReading, origTar
                     targetLang: targetLang,
                     followRefs: false,
                     includeEnTranslations: includeEnTranslations,
+                    japaneseTranslationsOnly: japaneseTranslationsOnly,
                     prefixTag: prefixTag
                 }).then(function(refDefs) {
                     refDefs.forEach(pushFound);
@@ -1376,28 +1414,32 @@ function fetchWikipediaSummary(term, targetWord, wikiLang) {
         .catch(function() { return ""; });
 }
 
+function isMatchingWikipediaTitle(articleTitle, keyword) {
+    if (!articleTitle || !keyword) return false;
+    if (/曖昧さ回避/.test(articleTitle)) return false;
+    var baseTitle = String(articleTitle).replace(/\s*[（(][^）)]+[）)]\s*$/, "").trim();
+    if (!baseTitle) return false;
+    var normBase = katakanaToHiragana(normalizeLookupWord(baseTitle).toLowerCase());
+    var normKw = katakanaToHiragana(normalizeLookupWord(keyword).toLowerCase());
+    return normBase === normKw;
+}
+
 function searchJapaneseWikipediaSummary(keyword, targetWord) {
     if (!keyword || keyword.length < 2) return Promise.resolve("");
     var searchUrl = "https://ja.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
-                    encodeURIComponent(keyword) + "&srlimit=3&format=json&origin=*";
+                    encodeURIComponent("intitle:\"" + keyword + "\"") + "&srlimit=5&format=json&origin=*";
     return fetch(searchUrl)
         .then(function(res) { return res.ok ? res.json() : null; })
         .then(function(sData) {
             if (!sData || !sData.query || !Array.isArray(sData.query.search)) return "";
             var items = sData.query.search;
             var bestTitle = "";
-            var normKw = keyword.toLowerCase();
             for (var i = 0; i < items.length; i++) {
                 var t = items[i].title || "";
-                if (!t || /曖昧さ回避/.test(t)) continue;
-                var tNorm = t.toLowerCase();
-                if (tNorm === normKw || tNorm.indexOf(normKw) === 0 || normKw.indexOf(tNorm) === 0) {
+                if (isMatchingWikipediaTitle(t, keyword)) {
                     bestTitle = t;
                     break;
                 }
-            }
-            if (!bestTitle && items[0] && items[0].title && !/曖昧さ回避/.test(items[0].title)) {
-                bestTitle = items[0].title;
             }
             if (!bestTitle) return "";
             return fetchWikipediaSummary(bestTitle, targetWord, "ja");
@@ -1426,6 +1468,90 @@ function fetchJaTitleFromEnWikipediaLanglink(englishTerms) {
             return "";
         })
         .catch(function() { return ""; });
+}
+
+// ==================== 任意連携：Gemini API（無料枠・BYOK）意味補完 ====================
+
+function isLikelyNonsenseWord(word) {
+    var s = normalizeLookupWord(word);
+    if (!s) return true;
+    // 記号・数字のみ（文字を含まない）
+    if (!/[A-Za-z\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3400-\u4DBF々]/.test(s)) return true;
+    // 同じ文字の3回以上の繰り返しのみ（例: あああ, aaaa）
+    if (/^(.)\1{2,}$/.test(s)) return true;
+    return false;
+}
+
+function isGeminiNonDefinitionMessage(str) {
+    return /(?:意味のない|意味がありません|実在しない|存在しない(?:言葉|単語|語)|辞書に(?:載って|存在し|あり)ません|該当(?:なし|する意味)|判別できません|定義できません|ランダムな文字列|誤字(?:脱字)?の可能性)/.test(str || "");
+}
+
+function parseGeminiMeaningResponse(rawText) {
+    var out = [];
+    if (!rawText) return out;
+    var text = String(rawText).trim();
+    text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+    function addItem(str) {
+        if (typeof str !== "string") return;
+        var s = str.replace(/^[-*・•\d]+[.)．、]\s*/, "").replace(/\s+/g, " ").trim();
+        if (!s || s.length < 2 || isGeminiNonDefinitionMessage(s)) return;
+        if (s.length > MEANING_MAX_DISPLAY_LEN) {
+            s = s.slice(0, MEANING_MAX_DISPLAY_LEN - 1) + "…";
+        }
+        if (out.indexOf(s) === -1 && out.length < 3) {
+            out.push(s);
+        }
+    }
+
+    try {
+        var parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+            parsed.forEach(addItem);
+            return out;
+        }
+        if (parsed && Array.isArray(parsed.meanings)) {
+            parsed.meanings.forEach(addItem);
+            return out;
+        }
+    } catch (e) {}
+
+    var lines = text.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var l = lines[i].trim();
+        if (!l || l === "[" || l === "]" || l === "{" || l === "}") continue;
+        l = l.replace(/^["']|["'],?$/g, "").trim();
+        addItem(l);
+    }
+    return out;
+}
+
+function hasFirebaseAiFallback() {
+    return typeof window !== "undefined" && typeof window.generateWordMeaningWithFirebaseAI === "function";
+}
+
+function fetchWordMeaningFromGemini(word, lang) {
+    if (!hasFirebaseAiFallback() || !word || isLikelyNonsenseWord(word)) return Promise.resolve([]);
+
+    var isEn = (lang === "en");
+    var promptText = isEn
+        ? ("英単語・英語表現「" + word + "」の日本語での意味を、辞書風に簡潔に1〜3個挙げてください。" +
+           "スラングや慣用表現ならニュアンスも含めて日本語のみで答えてください。" +
+           "実在しない造語・意味のないランダムな文字列・明らかな無意味な入力の場合は、推測せず必ず空配列 [] のみを返してください。" +
+           "出力はJSONの文字列配列（各70文字以内）のみを返してください。例: [\"一般人、普通の人（ネットスラングで特定界隈に属さない主流派の人）\"]")
+        : ("日本語の言葉「" + word + "」の意味を、国語辞典風に簡潔に1〜3個挙げてください。" +
+           "漢字を含む場合は先頭に【よみ】を付けてください（例: \"【おもむきぶかい】 しみじみとした味わいや風情があるさま。\"）。" +
+           "実在しない言葉・意味のないランダムな文字列・明らかな無意味な入力の場合は、推測せず必ず空配列 [] のみを返してください。" +
+           "出力はJSONの文字列配列（各70文字以内）のみを返してください。");
+
+    return Promise.resolve()
+        .then(function() {
+            return window.generateWordMeaningWithFirebaseAI(promptText);
+        })
+        .then(function(rawText) {
+            return parseGeminiMeaningResponse(rawText);
+        })
+        .catch(function() { return []; });
 }
 
 function fetchWordMeaningCandidates(word) {
@@ -1458,8 +1584,8 @@ function fetchWordMeaningCandidates(word) {
                 defs.forEach(addCandidate);
             })
             .then(function() {
-                // 2. 候補が少なければ英語の原形候補を日本語版 Wiktionary で一括照会
-                if (candidates.length >= 2 || enLemmas.length === 0) return;
+                // 2. 直接一致が0件のときのみ英語の原形候補を日本語版 Wiktionary で一括照会
+                if (candidates.length > 0 || enLemmas.length === 0) return;
                 return fetchWiktionaryDefinitionsByTitles(enLemmas, "", cleanW, {
                     wikiLang: "ja",
                     targetLang: "en",
@@ -1469,18 +1595,19 @@ function fetchWordMeaningCandidates(word) {
                 });
             })
             .then(function() {
-                // 3. 候補が少なければ英語版 Wiktionary（日本語訳 Translations ＋ 英英定義）を参照
+                // 3. 候補が少なければ英語版 Wiktionary の日本語訳（Translations）のみを参照（英語定義は混ぜない）
                 if (candidates.length >= 2) return;
                 var enQueryTerms = searchTerms.slice(0, 3);
-                enLemmas.forEach(function(lm) {
-                    pushUniqueTerm(enQueryTerms, lm, 6);
-                });
+                if (candidates.length === 0) {
+                    enLemmas.forEach(function(lm) {
+                        pushUniqueTerm(enQueryTerms, lm, 6);
+                    });
+                }
                 return fetchWiktionaryDefinitionsByTitles(enQueryTerms, "", cleanW, {
                     wikiLang: "en",
                     targetLang: "en",
                     followRefs: true,
-                    includeEnTranslations: true,
-                    prefixTag: "[英英] "
+                    japaneseTranslationsOnly: true
                 }).then(function(enDefs) {
                     enDefs.forEach(addCandidate);
                 });
@@ -1509,10 +1636,10 @@ function fetchWordMeaningCandidates(word) {
                 });
             })
             .then(function() {
-                // 5. 最終フォールバック：0件なら英語版 Wikipedia 要約を取得
-                if (candidates.length > 0) return;
-                return fetchWikipediaSummary(searchTerms[0] || cleanW, cleanW, "en").then(function(enWikiDef) {
-                    if (enWikiDef) addCandidate(enWikiDef);
+                // 5. Firebase AI Logic（Gemini Developer API / Spark無料枠）：候補が少ない英単語・スラングを自然な日本語で補完
+                if (candidates.length >= 2 || !hasFirebaseAiFallback()) return;
+                return fetchWordMeaningFromGemini(cleanW, "en").then(function(aiDefs) {
+                    aiDefs.forEach(addCandidate);
                 });
             })
             .then(function() {
@@ -1535,8 +1662,8 @@ function fetchWordMeaningCandidates(word) {
             defs.forEach(addCandidate);
         })
         .then(function() {
-            // 2. 活用形・サ変語尾（「〜する」「〜な」等）やカナ変換で日本語版 Wiktionary を再照会
-            if (candidates.length >= 2 || jaBases.length === 0) return;
+            // 2. 直接一致が0件のときのみ活用形・サ変語尾（「〜する」「〜な」等）やカナ変換で日本語版 Wiktionary を再照会
+            if (candidates.length > 0 || jaBases.length === 0) return;
             return fetchWiktionaryDefinitionsByTitles(jaBases, "", cleanW, {
                 wikiLang: "ja",
                 targetLang: "ja",
@@ -1546,8 +1673,8 @@ function fetchWordMeaningCandidates(word) {
             });
         })
         .then(function() {
-            // 3. 日本語版 Wiktionary の全文検索（見出し語がひらがな・別表記の場合の救済）
-            if (candidates.length >= 2) return;
+            // 3. まだ0件なら日本語版 Wiktionary の全文検索（見出し語がひらがな・別表記の場合の救済）
+            if (candidates.length > 0) return;
             if (!primaryTerm || primaryTerm.length < 2) return;
             var wiktSearchUrl = "https://ja.wiktionary.org/w/api.php?action=query&list=search&srsearch=" +
                                 encodeURIComponent("\"" + primaryTerm + "\"") + "&srlimit=8&format=json&origin=*";
@@ -1575,39 +1702,34 @@ function fetchWordMeaningCandidates(word) {
                 .catch(function() {});
         })
         .then(function() {
-            // 4. 日本語版 Wikipedia 要約（直接一致 → 基本形 → 検索フォールバック）
-            if (candidates.length >= 3) return;
+            // 4. 日本語版 Wikipedia 要約（直接一致 → 0件時のみ基本形・厳格タイトル検索フォールバック）
+            if (candidates.length >= 2) return;
             var wikiTerms = searchTerms.slice(0, 2);
-            if (jaBases[0]) pushUniqueTerm(wikiTerms, jaBases[0], 3);
+            if (candidates.length === 0 && jaBases[0]) {
+                pushUniqueTerm(wikiTerms, jaBases[0], 3);
+            }
 
             var wikiChain = Promise.resolve();
             wikiTerms.forEach(function(term) {
                 wikiChain = wikiChain.then(function() {
-                    if (candidates.length >= 3) return;
+                    if (candidates.length >= 2) return;
                     return fetchWikipediaSummary(term, cleanW, "ja").then(function(wikiDef) {
                         if (wikiDef) addCandidate(wikiDef);
                     });
                 });
             });
             return wikiChain.then(function() {
-                if (candidates.length >= 2) return;
+                if (candidates.length > 0) return;
                 return searchJapaneseWikipediaSummary(primaryTerm, cleanW).then(function(searchWikiDef) {
                     if (searchWikiDef) addCandidate(searchWikiDef);
                 });
             });
         })
         .then(function() {
-            // 5. 最終フォールバック：0件なら英語版 Wiktionary の Japanese セクションを参照
-            if (candidates.length > 0) return;
-            var enJaTerms = [primaryTerm];
-            if (jaBases[0]) pushUniqueTerm(enJaTerms, jaBases[0], 3);
-            return fetchWiktionaryDefinitionsByTitles(enJaTerms, "", cleanW, {
-                wikiLang: "en",
-                targetLang: "ja",
-                followRefs: true,
-                prefixTag: "[英Wikt] "
-            }).then(function(enJaDefs) {
-                enJaDefs.forEach(addCandidate);
+            // 5. Firebase AI Logic（Gemini Developer API / Spark無料枠）：Wiktionary / Wikipedia 未収録の日本語を補完
+            if (candidates.length > 0 || !hasFirebaseAiFallback()) return;
+            return fetchWordMeaningFromGemini(cleanW, "ja").then(function(aiDefs) {
+                aiDefs.forEach(addCandidate);
             });
         })
         .then(function() {

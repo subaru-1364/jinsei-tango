@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=100">
+    <link rel="stylesheet" href="./assets/main.css?v=102">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -39,13 +39,14 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
-    <script src="./assets/js/config.js?v=100" defer></script>
+    <script src="./assets/js/config.js?v=102" defer></script>
     <script src="./assets/js/storage.js?v=102" defer></script>
-    <script src="./assets/js/api.js?v=99" defer></script>
+    <script type="module" src="./assets/js/firebase-ai.js?v=1"></script>
+    <script src="./assets/js/api.js?v=104" defer></script>
     <script src="./assets/js/kuji.js?v=94" defer></script>
     <script src="./assets/js/ui-books.js?v=101" defer></script>
     <script src="./assets/js/ui-words.js?v=106" defer></script>
-    <script src="./assets/js/app.js?v=97" defer></script>
+    <script src="./assets/js/app.js?v=99" defer></script>
 </head>
 <body>
     <div class="app-wrapper">
@@ -323,8 +324,8 @@
             <p>
                 単語の意味：<a href="https://ja.wiktionary.org/" target="_blank" rel="noopener noreferrer">Wiktionary</a> /
                 <a href="https://ja.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia</a>
-                （<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）。
-                自動取得した意味は出典が各記事であり、誤りを含む場合があります。
+                （<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>）・補助：Firebase AI Logic（Gemini）。
+                自動取得した意味は出典が各記事またはAI生成であり、誤りを含む場合があります。
             </p>
             <p>
                 書誌情報・書影：<a href="https://openbd.jp/" target="_blank" rel="noopener noreferrer">openBD</a> /

@@ -23,6 +23,7 @@ const firebaseConfig = {
     appId: "1:481947502597:web:5ab8bc4f33fe0ae2c7346c",
     measurementId: "G-5N9QWBP59C"
 };
+window.firebaseConfig = firebaseConfig;
 
 // 書影（単色背表紙）用の伝統色12色パレット
 const BOOK_COVER_PALETTE = [
