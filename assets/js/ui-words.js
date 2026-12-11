@@ -1054,7 +1054,6 @@ function saveInlineMeaning(id) {
 
     if (destBookId !== target.bookId) {
         target.bookId = destBookId;
-        target.order = getNextWordOrder();
     }
 
     editingWordId = null;

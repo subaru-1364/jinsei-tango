@@ -52,9 +52,9 @@ let currentBookTab = sessionStorage.getItem("kuji_book_tab") || "all_books";
 let listPageIndex = 0;
 let wordSortOrder = (function() {
     try {
-        return localStorage.getItem("kuji_word_sort_order") === "desc" ? "desc" : "asc";
+        return localStorage.getItem("kuji_word_sort_order") === "asc" ? "asc" : "desc";
     } catch (e) {
-        return "asc";
+        return "desc";
     }
 })();
 
