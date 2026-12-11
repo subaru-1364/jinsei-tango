@@ -430,6 +430,13 @@ function fetchCoverUrlForBook(book) {
 // ==================== Wiktionary / Wikipedia 意味取得 API ====================
 
 var MEANING_MAX_DISPLAY_LEN = 100;
+var meaningCandidateAiSet = Object.create(null);
+
+function isAiMeaningCandidate(word, candidateText) {
+    var cleanW = normalizeLookupWord(word);
+    if (!cleanW || !candidateText) return false;
+    return Boolean(meaningCandidateAiSet[cleanW + "\n" + candidateText]);
+}
 
 function normalizeLookupWord(rawWord) {
     if (!rawWord) return "";
@@ -1604,10 +1611,13 @@ function fetchWordMeaningCandidates(word) {
     var lang = detectWordLanguage(searchTerms[0] || cleanW);
     var candidates = [];
 
-    function addCandidate(text) {
+    function addCandidate(text, isAi) {
         var cleaned = stripRedundantReadingPrefix(text, cleanW);
         if (cleaned && cleaned.length >= 2 && candidates.indexOf(cleaned) === -1 && candidates.length < 4) {
             candidates.push(cleaned);
+            if (isAi) {
+                meaningCandidateAiSet[cleanW + "\n" + cleaned] = true;
+            }
         }
     }
 
@@ -1679,7 +1689,7 @@ function fetchWordMeaningCandidates(word) {
                 // 5. Firebase AI Logic（Gemini Developer API / Spark無料枠）：候補が少ない英単語・スラングを自然な日本語で補完
                 if (candidates.length >= 2 || !hasFirebaseAiFallback()) return;
                 return fetchWordMeaningFromGemini(cleanW, "en").then(function(aiDefs) {
-                    aiDefs.forEach(addCandidate);
+                    aiDefs.forEach(function(d) { addCandidate(d, true); });
                 });
             })
             .then(function() {
@@ -1691,6 +1701,7 @@ function fetchWordMeaningCandidates(word) {
     // ==================== 日本語・その他 ====================
     var primaryTerm = searchTerms[0] || cleanW;
     var jaBases = generateJapaneseBaseCandidates(primaryTerm);
+    var jaWiktionaryCount = 0;
 
     // 1. 日本語版 Wiktionary から直接取得（漢字表記・参照も自動追跡）
     return fetchWiktionaryDefinitionsByTitles(searchTerms, "", cleanW, {
@@ -1742,6 +1753,7 @@ function fetchWordMeaningCandidates(word) {
                 .catch(function() {});
         })
         .then(function() {
+            jaWiktionaryCount = candidates.length;
             // 4. 日本語版 Wikipedia 要約（直接一致 → 0件時のみ基本形・厳格タイトル検索フォールバック）
             if (candidates.length >= 2) return;
             var wikiTerms = searchTerms.slice(0, 2);
@@ -1766,10 +1778,19 @@ function fetchWordMeaningCandidates(word) {
             });
         })
         .then(function() {
-            // 5. Firebase AI Logic（Gemini Developer API / Spark無料枠）：Wiktionary / Wikipedia 未収録の日本語を補完
-            if (candidates.length > 0 || !hasFirebaseAiFallback()) return;
+            // 5. Firebase AI Logic（Gemini Developer API / Spark無料枠）：候補が0〜1件の日本語を補完
+            // Wiktionary未収録でWikipediaのみ（曲名・作品名等）だった場合は、AIの辞書定義を先頭に優先配置
+            if (candidates.length >= 2 || !hasFirebaseAiFallback()) return;
             return fetchWordMeaningFromGemini(cleanW, "ja").then(function(aiDefs) {
-                aiDefs.forEach(addCandidate);
+                if (!Array.isArray(aiDefs) || aiDefs.length === 0) return;
+                if (jaWiktionaryCount === 0 && candidates.length > 0) {
+                    var existingWiki = candidates.slice();
+                    candidates = [];
+                    aiDefs.forEach(function(d) { addCandidate(d, true); });
+                    existingWiki.forEach(function(d) { addCandidate(d, false); });
+                } else {
+                    aiDefs.forEach(function(d) { addCandidate(d, true); });
+                }
             });
         })
         .then(function() {

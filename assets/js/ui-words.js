@@ -429,6 +429,20 @@ function handleModalMeaningKeydown(event) {
     }
 }
 
+function appendCandidateChipLabel(btn, idx, word, cand) {
+    var isAi = (typeof isAiMeaningCandidate === "function") && isAiMeaningCandidate(word, cand);
+    if (isAi) {
+        btn.appendChild(document.createTextNode("候補" + (idx + 1) + " "));
+        var aiTag = document.createElement("span");
+        aiTag.className = "candidate-ai-tag";
+        aiTag.textContent = "AI";
+        btn.appendChild(aiTag);
+        btn.appendChild(document.createTextNode(": " + cand));
+    } else {
+        btn.textContent = "候補" + (idx + 1) + ": " + cand;
+    }
+}
+
 function renderCurrentMeaningConfirmModal() {
     var modal = document.getElementById("meaning-confirm-modal");
     if (!modal) return;
@@ -477,7 +491,7 @@ function renderCurrentMeaningConfirmModal() {
             var btn = document.createElement("button");
             btn.type = "button";
             btn.className = (idx === 0) ? "candidate-chip active" : "candidate-chip";
-            btn.textContent = "候補" + (idx + 1) + ": " + cand;
+            appendCandidateChipLabel(btn, idx, current.word, cand);
             btn.addEventListener("click", function() {
                 if (input) {
                     input.value = cand;
@@ -853,7 +867,7 @@ function showInlineDictionaryCandidates(id, word) {
             var chip = document.createElement("button");
             chip.type = "button";
             chip.className = "candidate-chip";
-            chip.textContent = "候補" + (idx + 1) + ": " + cand;
+            appendCandidateChipLabel(chip, idx, word, cand);
             chip.addEventListener("click", function() {
                 input.value = cand;
                 input.focus();

@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=124">
+    <link rel="stylesheet" href="./assets/main.css?v=127">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -42,10 +42,10 @@
     <script src="./assets/js/config.js?v=102" defer></script>
     <script src="./assets/js/storage.js?v=103" defer></script>
     <script type="module" src="./assets/js/firebase-ai.js?v=3"></script>
-    <script src="./assets/js/api.js?v=104" defer></script>
+    <script src="./assets/js/api.js?v=106" defer></script>
     <script src="./assets/js/kuji.js?v=95" defer></script>
     <script src="./assets/js/ui-books.js?v=102" defer></script>
-    <script src="./assets/js/ui-words.js?v=109" defer></script>
+    <script src="./assets/js/ui-words.js?v=110" defer></script>
     <script src="./assets/js/app.js?v=100" defer></script>
 </head>
 <body>
@@ -91,11 +91,6 @@
                             <button type="button" id="auth-btn" class="header-menu-item" role="menuitem" onclick="handleAuthFromMenu()">ログアウト</button>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-primary btn-nav btn-add-word" onclick="openWordAddModal()">
-                        <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
-                        <span class="btn-label-full">単語を追加</span>
-                        <span class="btn-label-short">追加</span>
-                    </button>
                 </div>
             </header>
 
@@ -172,10 +167,17 @@
                     </div>
                 </div>
 
-                <!-- 検索バー -->
-                <div class="search-box">
-                    <svg class="search-svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L13.5 13.5"/></svg>
-                    <input type="text" id="search-input" placeholder="検索..." oninput="handleSearch()">
+                <!-- 検索バー・単語追加 -->
+                <div class="list-search-row">
+                    <div class="search-box">
+                        <svg class="search-svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L13.5 13.5"/></svg>
+                        <input type="text" id="search-input" placeholder="検索..." oninput="handleSearch()">
+                    </div>
+                    <button type="button" class="btn btn-primary btn-nav btn-add-word" onclick="openWordAddModal()">
+                        <svg class="icon-line" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+                        <span class="btn-label-full">単語を追加</span>
+                        <span class="btn-label-short">追加</span>
+                    </button>
                 </div>
 
                 <!-- ページ番号（100件ごと） -->
