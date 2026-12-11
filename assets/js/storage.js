@@ -71,7 +71,7 @@ function sanitizeBookCoverField(rawCover) {
 
 function normalizeBookRecord(raw, fallbackIdx) {
     if (!raw || typeof raw !== "object") return null;
-    var title = (String(raw.title || "").trim() || "無題のリスト").slice(0, MAX_BOOK_TITLE_LENGTH);
+    var title = (String(raw.title || "").trim() || "無題のグループ").slice(0, MAX_BOOK_TITLE_LENGTH);
     var isbn = String(raw.isbn || "").trim().slice(0, MAX_ISBN_LENGTH);
     var id = sanitizeEntityId(raw.id || (isbn ? ("book_" + isbn) : ""), "book");
     var cover = sanitizeBookCoverField(raw.cover);
@@ -245,6 +245,38 @@ function deduplicateDataInPlace() {
     return changed;
 }
 
+// 既存リストを一度だけ「新しい順（先頭が最新）」へ並べ替える
+function migrateBookListToNewestFirstOnce() {
+    var flagKey = "kuji_books_newest_migrated_v1";
+    try {
+        if (localStorage.getItem(flagKey) === "1") return false;
+    } catch (e) {
+        return false;
+    }
+
+    if (bookList.length <= 1) {
+        try { localStorage.setItem(flagKey, "1"); } catch (e) {}
+        return false;
+    }
+
+    var indexed = bookList.map(function(b, idx) {
+        return { book: b, idx: idx };
+    });
+    indexed.sort(function(a, b) {
+        var ca = typeof a.book.createdAt === "number" ? a.book.createdAt : 0;
+        var cb = typeof b.book.createdAt === "number" ? b.book.createdAt : 0;
+        if (cb !== ca) return cb - ca;
+        return b.idx - a.idx;
+    });
+    bookList = indexed.map(function(entry, i) {
+        entry.book.order = i * 10;
+        return entry.book;
+    });
+
+    try { localStorage.setItem(flagKey, "1"); } catch (e) {}
+    return true;
+}
+
 // ==================== 旧形式(v1テキスト・チャンク)からのマイグレーション ====================
 
 function isLegacyKnownMarker(str) {
@@ -341,7 +373,7 @@ function parseLegacyBulkTextToV2(text) {
             var rawId = (parts[0] || "").trim() || ("book_" + idx);
             var bId = sanitizeEntityId(rawId, "book");
             var bIsbn = (parts[1] || "").trim();
-            var bTitle = (parts[2] || "").trim() || "無題のリスト";
+            var bTitle = (parts[2] || "").trim() || "無題のグループ";
             var bAuthor = (parts[3] || "").trim();
             var bCover = sanitizeBookCoverField(parts[4] || "");
 
@@ -423,7 +455,10 @@ function loadLocalData() {
                 wordList = rawWords.map(normalizeWordRecord).filter(Boolean);
                 wordList.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
 
-                if (deduplicateDataInPlace()) {
+                var didDeduplicate = deduplicateDataInPlace();
+                if (migrateBookListToNewestFirstOnce()) {
+                    storeLocalData(Date.now(), true);
+                } else if (didDeduplicate) {
                     var existingTs = Number(localStorage.getItem("kuji_updated_at") || parsed.updatedAt || 0);
                     storeLocalData(existingTs, false);
                 }
@@ -526,7 +561,7 @@ function toCloudBookRecord(book, idx) {
     return {
         id: String(book.id || "").slice(0, MAX_ENTITY_ID_LENGTH),
         isbn: String(book.isbn || "").slice(0, MAX_ISBN_LENGTH),
-        title: String(book.title || "無題のリスト").slice(0, MAX_BOOK_TITLE_LENGTH),
+        title: String(book.title || "無題のグループ").slice(0, MAX_BOOK_TITLE_LENGTH),
         author: String(book.author || "").slice(0, MAX_BOOK_AUTHOR_LENGTH),
         cover: String(book.cover || "").slice(0, MAX_BOOK_COVER_LENGTH),
         pinned: Boolean(book.pinned),
@@ -872,7 +907,7 @@ function handleUserLoggedOut(explicitLogout) {
 
     setGateVisibility(
         false,
-        "単語・リストデータはGoogleアカウントでクラウド同期・保護されています。ログインして利用を開始してください。",
+        "単語・グループデータはGoogleアカウントでクラウド同期・保護されています。ログインして利用を開始してください。",
         true
     );
 }
@@ -1092,16 +1127,20 @@ function startCloudSync(user) {
                 bookList = cloudParsed.books;
                 wordList = cloudParsed.words;
                 deduplicateDataInPlace();
-                storeLocalData(cloudUpdatedAt || Date.now(), false);
-                localStorage.removeItem("kuji_pending_sync");
+                var didMigrateNewest = migrateBookListToNewestFirstOnce();
+                var nextTs = didMigrateNewest ? Date.now() : (cloudUpdatedAt || Date.now());
+                storeLocalData(nextTs, didMigrateNewest);
+                if (!didMigrateNewest) {
+                    localStorage.removeItem("kuji_pending_sync");
+                }
 
-                if (!same || wasInitialLoading) {
+                if (!same || wasInitialLoading || didMigrateNewest) {
                     refreshUI();
                 }
 
-                // クラウドが旧形式(v1)だった場合は自動的にv2 JSON形式へアップグレード保存
-                if (!cloudParsed.isV2 && hasCloudData) {
-                    pushLocalToCloud(cloudUpdatedAt || Date.now());
+                // クラウドが旧形式(v1)だった場合は自動的にv2 JSON形式へアップグレード保存、または新しい順移行を同期
+                if ((!cloudParsed.isV2 && hasCloudData) || didMigrateNewest) {
+                    pushLocalToCloud(nextTs);
                     return;
                 }
             } else if (wasInitialLoading) {

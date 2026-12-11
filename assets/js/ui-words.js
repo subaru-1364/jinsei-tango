@@ -924,7 +924,7 @@ function renderWordCards(filterKeyword) {
         } else if (filterKeyword && filterKeyword.trim() !== "") {
             emptyDiv.textContent = "「" + filterKeyword + "」に一致する単語は見つかりませんでした";
         } else {
-            emptyDiv.appendChild(document.createTextNode("このリストにはまだ単語が登録されていません。"));
+            emptyDiv.appendChild(document.createTextNode("このグループにはまだ単語が登録されていません。"));
             emptyDiv.appendChild(document.createElement("br"));
             var addBtn = document.createElement("button");
             addBtn.type = "button";

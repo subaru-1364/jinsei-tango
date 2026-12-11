@@ -91,7 +91,7 @@ function addBookByIsbn() {
     if (!isbn) {
         registerBookObject("", raw, "", "");
         input.value = "";
-        setIsbnStatus("リスト「" + raw + "」を作成しました", true);
+        setIsbnStatus("グループ「" + raw + "」を作成しました", true);
         return;
     }
 
@@ -99,7 +99,7 @@ function addBookByIsbn() {
         if (bookList[i].isbn === isbn) {
             selectBookTab(bookList[i].id);
             input.value = "";
-            setIsbnStatus("すでに登録されているリストを選択しました", true);
+            setIsbnStatus("すでに登録されているグループを選択しました", true);
             return;
         }
     }
@@ -115,7 +115,7 @@ function addBookByIsbn() {
             input.value = "";
             setIsbnStatus("追加完了: 『" + info.title + "』", true);
         } else {
-            var manualTitle = prompt("ISBN (" + isbn + ") の書名が自動取得できませんでした。\nリスト名（タイトル）を入力してください:", "ISBN:" + isbn);
+            var manualTitle = prompt("ISBN (" + isbn + ") の書名が自動取得できませんでした。\nグループ名（タイトル）を入力してください:", "ISBN:" + isbn);
             if (manualTitle && manualTitle.trim()) {
                 registerBookObject(isbn, manualTitle.trim(), "", "");
                 input.value = "";
@@ -153,13 +153,13 @@ function registerBookObject(isbn, title, author, coverUrl) {
         if (getBookById(targetId)) {
             targetId = generateBookId("");
         }
-        bookList.push({
+        bookList.unshift({
             id: targetId,
             isbn: cleanIsbn,
-            title: ((title || "").trim() || "無題のリスト").slice(0, MAX_BOOK_TITLE_LENGTH),
+            title: ((title || "").trim() || "無題のグループ").slice(0, MAX_BOOK_TITLE_LENGTH),
             author: (author || "").trim().slice(0, MAX_BOOK_AUTHOR_LENGTH),
             cover: finalCover,
-            order: bookList.length * 10,
+            order: 0,
             createdAt: Date.now()
         });
     }
@@ -215,7 +215,7 @@ function deleteCurrentBook() {
     }
 
     var msg = count > 0
-        ? "『" + book.title + "』を削除しますか？\n（このリストに登録されている " + count + " 件の単語は「未分類」へ移動して保護されます）"
+        ? "『" + book.title + "』を削除しますか？\n（このグループに登録されている " + count + " 件の単語は「未分類」へ移動して保護されます）"
         : "『" + book.title + "』を削除しますか？";
     if (!confirm(msg)) return;
 
@@ -322,8 +322,8 @@ function renderBookTabs() {
         if (bookList.length > 1) {
             reorderBtn.style.display = "inline-flex";
             reorderBtn.classList.toggle("active", isBookReorderMode);
-            reorderBtn.title = isBookReorderMode ? "並び替えを完了" : "リストを並び替え";
-            reorderBtn.setAttribute("aria-label", isBookReorderMode ? "並び替えを完了" : "リストを並び替え");
+            reorderBtn.title = isBookReorderMode ? "並び替えを完了" : "グループを並び替え";
+            reorderBtn.setAttribute("aria-label", isBookReorderMode ? "並び替えを完了" : "グループを並び替え");
             reorderBtn.textContent = "";
             var reorderSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             reorderSvg.setAttribute("class", "icon-line");
@@ -631,7 +631,7 @@ function renderBookSearchModalList(filterKeyword) {
         items.push({
             id: "uncategorized",
             title: "未分類",
-            author: "リスト未指定の単語",
+            author: "グループ未指定の単語",
             count: countsByBook.uncategorized || 0,
             color: "#9ca3af",
             isActive: (currentBookTab === "uncategorized")
@@ -661,7 +661,7 @@ function renderBookSearchModalList(filterKeyword) {
     if (items.length === 0) {
         var empty = document.createElement("div");
         empty.className = "book-search-empty";
-        empty.textContent = "一致するリストが見つかりません";
+        empty.textContent = "一致するグループが見つかりません";
         container.appendChild(empty);
         return;
     }
@@ -868,7 +868,7 @@ function renderActiveBookMeta() {
     var pinBtn = document.createElement("button");
     pinBtn.type = "button";
     pinBtn.className = book.pinned ? "btn-book-pin is-pinned" : "btn-book-pin";
-    pinBtn.title = book.pinned ? "ピン留めを解除（元の位置に戻る）" : "このリストをピン留め（タブ先頭に固定）";
+    pinBtn.title = book.pinned ? "ピン留めを解除（元の位置に戻る）" : "このグループをピン留め（タブ先頭に固定）";
     pinBtn.appendChild(createSvgPinIcon(12));
     var pinText = document.createTextNode(book.pinned ? " ピン留め中" : " ピン留め");
     pinBtn.appendChild(pinText);
@@ -880,7 +880,7 @@ function renderActiveBookMeta() {
     var coverBtn = document.createElement("button");
     coverBtn.type = "button";
     coverBtn.className = "btn-book-cover";
-    coverBtn.title = "このリストの表紙・カラー設定";
+    coverBtn.title = "このグループの表紙・カラー設定";
     coverBtn.textContent = "表紙・設定";
     coverBtn.addEventListener("click", function() {
         openBookCoverModal(book.id);
@@ -900,7 +900,7 @@ function renderActiveBookMeta() {
         moveLeftBtn.type = "button";
         moveLeftBtn.className = "btn-book-move";
         moveLeftBtn.textContent = "← 左へ移動";
-        moveLeftBtn.title = "このリストの並び順を1つ左へ移動";
+        moveLeftBtn.title = "このグループの並び順を1つ左へ移動";
         moveLeftBtn.disabled = (bookIdx <= 0);
         moveLeftBtn.addEventListener("click", function() {
             moveBookOrder(book.id, -1);
@@ -911,7 +911,7 @@ function renderActiveBookMeta() {
         moveRightBtn.type = "button";
         moveRightBtn.className = "btn-book-move";
         moveRightBtn.textContent = "右へ移動 →";
-        moveRightBtn.title = "このリストの並び順を1つ右へ移動";
+        moveRightBtn.title = "このグループの並び順を1つ右へ移動";
         moveRightBtn.disabled = (bookIdx >= bookList.length - 1);
         moveRightBtn.addEventListener("click", function() {
             moveBookOrder(book.id, 1);
@@ -921,7 +921,7 @@ function renderActiveBookMeta() {
         var delBookBtn = document.createElement("button");
         delBookBtn.type = "button";
         delBookBtn.className = "btn-book-remove";
-        delBookBtn.textContent = "このリストを削除";
+        delBookBtn.textContent = "このグループを削除";
         delBookBtn.addEventListener("click", function() {
             deleteCurrentBook();
         });
