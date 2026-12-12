@@ -193,6 +193,31 @@ function toggleBookPin(bookId) {
     showSaveFeedback(msg);
 }
 
+function toggleBookArchive(bookId) {
+    var book = getBookById(bookId);
+    if (!book) return;
+
+    book.archived = !book.archived;
+    if (book.archived) {
+        book.pinned = false;
+        if (currentBookTab === book.id) {
+            currentBookTab = "all_books";
+            listPageIndex = 0;
+            editingWordId = null;
+            sessionStorage.setItem("kuji_book_tab", currentBookTab);
+            resetDrawDeck();
+        }
+    }
+
+    saveAllData(false);
+    refreshUI();
+
+    var msg = book.archived
+        ? "『" + book.title + "』をアーカイブしました（「グループを探す」からいつでも見返せます）"
+        : "『" + book.title + "』のアーカイブを解除しました";
+    showSaveFeedback(msg);
+}
+
 function selectBookTab(bookId) {
     if (currentBookTab !== bookId) {
         currentBookTab = bookId;
@@ -234,14 +259,16 @@ function deleteCurrentBook() {
 }
 
 function toggleBookReorderMode() {
-    if (bookList.length <= 1) {
+    var activeBooks = bookList.filter(function(b) { return !b.archived; });
+    if (activeBooks.length <= 1) {
         isBookReorderMode = false;
     } else {
         isBookReorderMode = !isBookReorderMode;
     }
-    if (isBookReorderMode && bookList.length > 0) {
-        if (currentBookTab === "all_books" || currentBookTab === "uncategorized") {
-            selectBookTab(bookList[0].id);
+    if (isBookReorderMode && activeBooks.length > 0) {
+        var curBook = getBookById(currentBookTab);
+        if (!curBook || curBook.archived) {
+            selectBookTab(activeBooks[0].id);
             return;
         }
     }
@@ -308,7 +335,9 @@ function renderBookTabs() {
     var container = document.getElementById("book-tabs");
     if (!container) return;
 
-    if (bookList.length <= 1 && isBookReorderMode) {
+    var activeBooks = bookList.filter(function(b) { return !b.archived; });
+
+    if (activeBooks.length <= 1 && isBookReorderMode) {
         isBookReorderMode = false;
     }
 
@@ -319,7 +348,7 @@ function renderBookTabs() {
 
     var reorderBtn = document.getElementById("book-reorder-btn");
     if (reorderBtn) {
-        if (bookList.length > 1) {
+        if (activeBooks.length > 1) {
             reorderBtn.style.display = "inline-flex";
             reorderBtn.classList.toggle("active", isBookReorderMode);
             reorderBtn.title = isBookReorderMode ? "並び替えを完了" : "グループを並び替え";
@@ -463,15 +492,15 @@ function renderBookTabs() {
 
     if (isBookReorderMode) {
         // 並び替えモード中は本来の順序（order順）で表示して整えやすくする
-        bookList.forEach(function(book) {
+        activeBooks.forEach(function(book) {
             fragment.appendChild(createTabButton(book.id, book.title, countsByBook[book.id] || 0, true));
         });
     } else {
-        // 通常時はピン留めされた本を先頭（すべて・未分類の直後）に配置
+        // 通常時はピン留めされたグループを先頭（すべて・未分類の直後）に配置
         // ※ pinnedBooks も normalBooks も元の order 順序を保ったまま分割されるため、解除時は元の位置に正確に戻る
         var pinnedBooks = [];
         var normalBooks = [];
-        bookList.forEach(function(b) {
+        activeBooks.forEach(function(b) {
             if (b.pinned) {
                 pinnedBooks.push(b);
             } else {
@@ -638,7 +667,8 @@ function renderBookSearchModalList(filterKeyword) {
         });
     }
 
-    // 各書籍
+    // 各グループ（通常とアーカイブ済みを分けて収集）
+    var archivedItems = [];
     bookList.forEach(function(b) {
         var tMatch = b.title.toLowerCase().indexOf(kw) !== -1;
         var aMatch = (b.author || "").toLowerCase().indexOf(kw) !== -1;
@@ -646,19 +676,25 @@ function renderBookSearchModalList(filterKeyword) {
         if (!kw || tMatch || aMatch || iMatch) {
             var cInfo = getBookCoverInfo(b);
             var colorVal = (cInfo.type === "color") ? cInfo.value : getDeterministicBookColor(b.title);
-            items.push({
+            var entry = {
                 id: b.id,
                 title: b.title,
                 author: b.author || (b.isbn ? ("ISBN: " + b.isbn) : ""),
                 count: countsByBook[b.id] || 0,
                 color: colorVal,
                 pinned: Boolean(b.pinned),
+                archived: Boolean(b.archived),
                 isActive: (currentBookTab === b.id)
-            });
+            };
+            if (entry.archived) {
+                archivedItems.push(entry);
+            } else {
+                items.push(entry);
+            }
         }
     });
 
-    if (items.length === 0) {
+    if (items.length === 0 && archivedItems.length === 0) {
         var empty = document.createElement("div");
         empty.className = "book-search-empty";
         empty.textContent = "一致するグループが見つかりません";
@@ -667,10 +703,12 @@ function renderBookSearchModalList(filterKeyword) {
     }
 
     var fragment = document.createDocumentFragment();
-    items.forEach(function(item) {
+    function appendSearchItemButton(item) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = item.isActive ? "book-search-item is-active" : "book-search-item";
+        btn.className = "book-search-item"
+            + (item.isActive ? " is-active" : "")
+            + (item.archived ? " is-archived" : "");
         btn.setAttribute("role", "option");
         btn.setAttribute("aria-selected", item.isActive ? "true" : "false");
 
@@ -734,7 +772,17 @@ function renderBookSearchModalList(filterKeyword) {
         });
 
         fragment.appendChild(btn);
-    });
+    }
+
+    items.forEach(appendSearchItemButton);
+
+    if (archivedItems.length > 0) {
+        var archivedHeader = document.createElement("div");
+        archivedHeader.className = "book-search-section-label";
+        archivedHeader.textContent = "アーカイブ済み (" + archivedItems.length + ")";
+        fragment.appendChild(archivedHeader);
+        archivedItems.forEach(appendSearchItemButton);
+    }
 
     container.appendChild(fragment);
 }
@@ -847,6 +895,12 @@ function renderActiveBookMeta() {
     var titleDiv = document.createElement("div");
     titleDiv.className = "book-meta-title";
     titleDiv.textContent = book.title;
+    if (book.archived) {
+        var archivedBadge = document.createElement("span");
+        archivedBadge.className = "book-meta-archived-badge";
+        archivedBadge.textContent = "アーカイブ済み";
+        titleDiv.appendChild(archivedBadge);
+    }
     infoWrap.appendChild(titleDiv);
 
     var subParts = [];
@@ -865,17 +919,29 @@ function renderActiveBookMeta() {
     var rightGroup = document.createElement("div");
     rightGroup.className = "book-meta-actions";
 
-    var pinBtn = document.createElement("button");
-    pinBtn.type = "button";
-    pinBtn.className = book.pinned ? "btn-book-pin is-pinned" : "btn-book-pin";
-    pinBtn.title = book.pinned ? "ピン留めを解除（元の位置に戻る）" : "このグループをピン留め（タブ先頭に固定）";
-    pinBtn.appendChild(createSvgPinIcon(12));
-    var pinText = document.createTextNode(book.pinned ? " ピン留め中" : " ピン留め");
-    pinBtn.appendChild(pinText);
-    pinBtn.addEventListener("click", function() {
-        toggleBookPin(book.id);
-    });
-    rightGroup.appendChild(pinBtn);
+    if (book.archived) {
+        var unarchiveBtn = document.createElement("button");
+        unarchiveBtn.type = "button";
+        unarchiveBtn.className = "btn-book-unarchive";
+        unarchiveBtn.title = "アーカイブを解除してタブに戻す";
+        unarchiveBtn.textContent = "タブに戻す";
+        unarchiveBtn.addEventListener("click", function() {
+            toggleBookArchive(book.id);
+        });
+        rightGroup.appendChild(unarchiveBtn);
+    } else {
+        var pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = book.pinned ? "btn-book-pin is-pinned" : "btn-book-pin";
+        pinBtn.title = book.pinned ? "ピン留めを解除（元の位置に戻る）" : "このグループをピン留め（タブ先頭に固定）";
+        pinBtn.appendChild(createSvgPinIcon(12));
+        var pinText = document.createTextNode(book.pinned ? " ピン留め中" : " ピン留め");
+        pinBtn.appendChild(pinText);
+        pinBtn.addEventListener("click", function() {
+            toggleBookPin(book.id);
+        });
+        rightGroup.appendChild(pinBtn);
+    }
 
     var coverBtn = document.createElement("button");
     coverBtn.type = "button";
@@ -964,6 +1030,11 @@ function openBookCoverModal(bookId) {
     if (picker) picker.value = initialColor;
     if (hexSpan) hexSpan.textContent = initialColor;
 
+    var archiveBtn = document.getElementById("cover-modal-archive-btn");
+    if (archiveBtn) {
+        archiveBtn.textContent = book.archived ? "アーカイブを解除（タブに戻す）" : "このグループをアーカイブ";
+    }
+
     hideCoverStatusMsg();
     renderCoverColorPalette(coverModalDraft.type === "color" ? coverModalDraft.value : null);
     updateCoverModalPreview();
@@ -976,6 +1047,14 @@ function closeBookCoverModal() {
     if (modal) modal.style.display = "none";
     currentCoverModalBookId = null;
     hideCoverStatusMsg();
+}
+
+function toggleCurrentBookArchiveFromModal() {
+    var targetId = currentCoverModalBookId || currentBookTab;
+    closeBookCoverModal();
+    if (targetId && targetId !== "all_books" && targetId !== "uncategorized") {
+        toggleBookArchive(targetId);
+    }
 }
 
 function deleteCurrentBookFromModal() {

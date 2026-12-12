@@ -36,6 +36,9 @@
             "pinned": {
               ".validate": "newData.isBoolean()"
             },
+            "archived": {
+              ".validate": "newData.isBoolean()"
+            },
             "order": {
               ".validate": "newData.isNumber()"
             },

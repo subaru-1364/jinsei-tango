@@ -2819,7 +2819,71 @@ html.auth-hint-pending #gate-local-btn {
     margin-top: 0.5rem;
     padding-top: 0.65rem;
     border-top: 1px dashed #e5e3dc;
-    text-align: right;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.btn-book-archive-action {
+    background: #f5f3ee;
+    border: 1px solid #d6d3c9;
+    border-radius: 6px;
+    color: var(--text-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.32rem 0.65rem;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.btn-book-archive-action:hover {
+    background: #ebe7dc;
+    border-color: #b8b3a6;
+}
+
+.btn-book-unarchive {
+    background: #f5f3ee;
+    border: 1px solid #d6d3c9;
+    border-radius: 6px;
+    color: var(--text-main);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.28rem 0.55rem;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.btn-book-unarchive:hover {
+    background: #ebe7dc;
+    border-color: #b8b3a6;
+}
+
+.book-meta-archived-badge {
+    display: inline-block;
+    margin-left: 0.4rem;
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: #efede7;
+    border: 1px solid #dcd9cf;
+    border-radius: 4px;
+    padding: 0.05rem 0.35rem;
+    vertical-align: middle;
+}
+
+.book-search-section-label {
+    margin-top: 0.45rem;
+    padding: 0.25rem 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    border-top: 1px dashed #e5e3dc;
+}
+
+.book-search-item.is-archived {
+    opacity: 0.78;
 }
 
 .btn-book-delete-danger {

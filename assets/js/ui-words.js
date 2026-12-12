@@ -163,13 +163,6 @@ function openWordAddModal(defaultBookId) {
         uncatOpt.textContent = "未分類";
         select.appendChild(uncatOpt);
 
-        bookList.forEach(function(b) {
-            var opt = document.createElement("option");
-            opt.value = b.id;
-            opt.textContent = "『" + b.title + "』";
-            select.appendChild(opt);
-        });
-
         var chosenId = defaultBookId;
         if (!chosenId) {
             if (currentBookTab && currentBookTab !== "all_books") {
@@ -178,6 +171,15 @@ function openWordAddModal(defaultBookId) {
                 chosenId = "uncategorized";
             }
         }
+
+        bookList.forEach(function(b) {
+            if (b.archived && b.id !== chosenId) return;
+            var opt = document.createElement("option");
+            opt.value = b.id;
+            opt.textContent = "『" + b.title + "』" + (b.archived ? "（アーカイブ済み）" : "");
+            select.appendChild(opt);
+        });
+
         select.value = chosenId;
         if (!select.value) {
             select.value = "uncategorized";
@@ -718,9 +720,10 @@ function createWordCardElement(item) {
             bookSelect.appendChild(uncatOpt);
 
             bookList.forEach(function(bObj) {
+                if (bObj.archived && item.bookId !== bObj.id) return;
                 var opt = document.createElement("option");
                 opt.value = bObj.id;
-                opt.textContent = bObj.title;
+                opt.textContent = bObj.title + (bObj.archived ? "（アーカイブ済み）" : "");
                 if (item.bookId === bObj.id) opt.selected = true;
                 bookSelect.appendChild(opt);
             });

@@ -86,6 +86,7 @@ function normalizeBookRecord(raw, fallbackIdx) {
         author: String(raw.author || "").trim().slice(0, MAX_BOOK_AUTHOR_LENGTH),
         cover: cover,
         pinned: Boolean(raw.pinned),
+        archived: Boolean(raw.archived),
         order: typeof raw.order === "number" ? raw.order : (fallbackIdx * 10),
         createdAt: typeof raw.createdAt === "number" ? raw.createdAt : 0
     };
@@ -565,6 +566,7 @@ function toCloudBookRecord(book, idx) {
         author: String(book.author || "").slice(0, MAX_BOOK_AUTHOR_LENGTH),
         cover: String(book.cover || "").slice(0, MAX_BOOK_COVER_LENGTH),
         pinned: Boolean(book.pinned),
+        archived: Boolean(book.archived),
         order: idx * 10,
         createdAt: book.createdAt || 0
     };
