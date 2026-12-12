@@ -655,7 +655,7 @@ function isDataEqual(booksA, wordsA, booksB, wordsB) {
     if (booksA.length !== booksB.length || wordsA.length !== wordsB.length) return false;
     for (var i = 0; i < booksA.length; i++) {
         var ba = booksA[i], bb = booksB[i];
-        if (ba.id !== bb.id || ba.title !== bb.title || ba.author !== bb.author || ba.isbn !== bb.isbn || ba.cover !== bb.cover || Boolean(ba.pinned) !== Boolean(bb.pinned)) {
+        if (ba.id !== bb.id || ba.title !== bb.title || ba.author !== bb.author || ba.isbn !== bb.isbn || ba.cover !== bb.cover || Boolean(ba.pinned) !== Boolean(bb.pinned) || Boolean(ba.archived) !== Boolean(bb.archived)) {
             return false;
         }
     }
