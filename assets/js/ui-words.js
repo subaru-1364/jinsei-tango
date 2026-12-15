@@ -413,16 +413,26 @@ function openMeaningConfirmQueue(items, onFinish) {
     renderCurrentMeaningConfirmModal();
 }
 
+function autoResizeMeaningTextarea(el) {
+    if (!el) return;
+    if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("field-sizing", "content")) {
+        return;
+    }
+    el.style.height = "auto";
+    el.style.height = (el.scrollHeight + 2) + "px";
+}
+
 function handleModalMeaningInput() {
     var saveBtn = document.getElementById("modal-save-btn");
     var input = document.getElementById("modal-meaning-input");
     if (!saveBtn || !input) return;
+    autoResizeMeaningTextarea(input);
     var hasVal = input.value.trim() !== "";
     saveBtn.textContent = hasVal ? "この意味で登録" : "このまま登録";
 }
 
 function handleModalMeaningKeydown(event) {
-    if (event.key === "Enter") {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
         resolveMeaningModal("save");
     } else if (event.key === "Escape") {
@@ -516,6 +526,7 @@ function renderCurrentMeaningConfirmModal() {
 
     modal.style.display = "flex";
     if (input) {
+        autoResizeMeaningTextarea(input);
         input.focus();
         input.select();
     }
@@ -682,21 +693,24 @@ function createWordCardElement(item) {
         editBox.appendChild(wordRow);
 
         var meaningRow = document.createElement("div");
-        meaningRow.className = "inline-edit-row";
+        meaningRow.className = "inline-edit-row inline-edit-row-meaning";
         var meaningLabel = document.createElement("span");
         meaningLabel.className = "inline-edit-label";
         meaningLabel.textContent = "意味";
         meaningRow.appendChild(meaningLabel);
 
-        var input = document.createElement("input");
-        input.type = "text";
+        var input = document.createElement("textarea");
         input.maxLength = MAX_MEANING_LENGTH;
+        input.rows = 3;
         input.id = "inline-input-" + item.id;
-        input.className = "inline-edit-input";
+        input.className = "inline-edit-input meaning-textarea";
         input.placeholder = "意味・メモを入力（空欄で意味なし）...";
         input.value = item.meaning;
+        input.addEventListener("input", function() {
+            autoResizeMeaningTextarea(input);
+        });
         input.addEventListener("keydown", function(event) {
-            handleInlineKey(event, item.id);
+            handleInlineMeaningKey(event, item.id);
         });
         meaningRow.appendChild(input);
         editBox.appendChild(meaningRow);
@@ -873,6 +887,7 @@ function showInlineDictionaryCandidates(id, word) {
             appendCandidateChipLabel(chip, idx, word, cand);
             chip.addEventListener("click", function() {
                 input.value = cand;
+                autoResizeMeaningTextarea(input);
                 input.focus();
             });
             box.appendChild(chip);
@@ -977,8 +992,12 @@ function renderWordCards(filterKeyword) {
     container.appendChild(fragment);
 
     if (editingWordId) {
+        var inlineMeaningInput = document.getElementById("inline-input-" + editingWordId);
+        if (inlineMeaningInput) {
+            autoResizeMeaningTextarea(inlineMeaningInput);
+        }
         var targetInputId = editingFocusWord ? ("inline-word-input-" + editingWordId) : ("inline-input-" + editingWordId);
-        var editInput = document.getElementById(targetInputId) || document.getElementById("inline-input-" + editingWordId);
+        var editInput = document.getElementById(targetInputId) || inlineMeaningInput;
         if (editInput) {
             editInput.focus();
             editInput.select();
@@ -1002,6 +1021,15 @@ function cancelInlineEdit() {
 
 function handleInlineKey(event, id) {
     if (event.key === "Enter") {
+        saveInlineMeaning(id);
+    } else if (event.key === "Escape") {
+        cancelInlineEdit();
+    }
+}
+
+function handleInlineMeaningKey(event, id) {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
         saveInlineMeaning(id);
     } else if (event.key === "Escape") {
         cancelInlineEdit();

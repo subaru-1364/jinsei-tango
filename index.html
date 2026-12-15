@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=128">
+    <link rel="stylesheet" href="./assets/main.css?v=130">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -45,7 +45,7 @@
     <script src="./assets/js/api.js?v=106" defer></script>
     <script src="./assets/js/kuji.js?v=95" defer></script>
     <script src="./assets/js/ui-books.js?v=107" defer></script>
-    <script src="./assets/js/ui-words.js?v=113" defer></script>
+    <script src="./assets/js/ui-words.js?v=114" defer></script>
     <script src="./assets/js/app.js?v=100" defer></script>
 </head>
 <body>
@@ -204,7 +204,7 @@
                 <div id="modal-candidates-list" class="modal-candidates-list"></div>
                 <div class="modal-input-group">
                     <label for="modal-meaning-input" class="modal-input-label">登録する意味（直接入力・編集できます）</label>
-                    <input type="text" id="modal-meaning-input" maxlength="400" class="inline-edit-input" placeholder="登録する意味を入力・編集..." oninput="handleModalMeaningInput()" onkeydown="handleModalMeaningKeydown(event)">
+                    <textarea id="modal-meaning-input" maxlength="400" rows="3" class="inline-edit-input meaning-textarea" placeholder="登録する意味を入力・編集..." oninput="handleModalMeaningInput()" onkeydown="handleModalMeaningKeydown(event)"></textarea>
                 </div>
                 <div class="modal-actions">
                     <div class="modal-actions-sub">

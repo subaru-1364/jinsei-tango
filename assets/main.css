@@ -1135,6 +1135,9 @@ html.auth-hint-pending #gate-local-btn {
     line-height: 1.48;
     margin-top: 0.15rem;
     display: block;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 .result-meaning:empty {
@@ -1508,6 +1511,8 @@ html.auth-hint-pending #gate-local-btn {
     padding: 0.3rem 0.5rem;
     cursor: pointer;
     line-height: 1.35;
+    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 .candidate-chip:hover {
@@ -1557,6 +1562,7 @@ html.auth-hint-pending #gate-local-btn {
     font-size: 0.83rem;
     color: var(--text-secondary);
     line-height: 1.5;
+    white-space: pre-wrap;
     word-break: break-word;
     overflow-wrap: anywhere;
     margin: 0.35rem 0 0;
@@ -1628,6 +1634,26 @@ html.auth-hint-pending #gate-local-btn {
 
 .inline-word-input {
     font-weight: 700;
+}
+
+.meaning-textarea {
+    font-family: inherit;
+    line-height: 1.5;
+    min-height: 4.2rem;
+    max-height: 14rem;
+    resize: none;
+    overflow-y: auto;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    field-sizing: content;
+}
+
+.inline-edit-row-meaning {
+    align-items: flex-start;
+}
+
+.inline-edit-row-meaning .inline-edit-label {
+    padding-top: 0.45rem;
 }
 
 .inline-edit-btns {
