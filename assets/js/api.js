@@ -459,6 +459,100 @@ function hasKanjiChar(str) {
     return /[\u4E00-\u9FFF\u3400-\u4DBF々]/.test(str || "");
 }
 
+function isKatakanaLoanwordTarget(str) {
+    var s = normalizeLookupWord(str);
+    if (!s || hasKanjiChar(s) || /[A-Za-z]/.test(s)) return false;
+    var kataMatches = s.match(/[ァ-ヶ]/g);
+    return Boolean(kataMatches && kataMatches.length >= 2);
+}
+
+function cleanEnglishOriginLabel(raw) {
+    if (!raw) return "";
+    var s = String(raw)
+        .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1")
+        .replace(/'{2,}/g, "")
+        .replace(/\[[^\]]*\]/g, "")
+        .replace(/\/[^\/]*\//g, "")
+        .replace(/[「」『』""''<>]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!s || s.length < 2 || s.length > 40) return "";
+    if (!/^[A-Za-z][A-Za-z0-9\s\-'.]{1,39}$/.test(s)) return "";
+    if (/^(?:en|ja|eng|english|wikipedia|wiktionary)$/i.test(s)) return "";
+    return s;
+}
+
+function extractEnglishOriginFromWiktionaryLine(line) {
+    if (!line) return "";
+    var tplRegex = /\{\{([^{}]+)\}\}/g;
+    var tm;
+    while ((tm = tplRegex.exec(line)) !== null) {
+        var parts = tm[1].split("|");
+        var tplName = (parts[0] || "").trim().toLowerCase();
+        var posArgs = [];
+        var altArg = "";
+        for (var i = 1; i < parts.length; i++) {
+            var seg = parts[i].trim();
+            if (/^[a-z0-9_-]+\s*=/.test(seg)) {
+                if (/^alt\s*=/.test(seg)) {
+                    altArg = seg.replace(/^alt\s*=/, "").trim();
+                }
+                continue;
+            }
+            posArgs.push(seg);
+        }
+        if (/^(?:bor\+?|der|lbor|ubor|ul|cal|calque|sl|psm)$/.test(tplName)) {
+            if (posArgs[1] && posArgs[1].toLowerCase() === "en") {
+                var cand = cleanEnglishOriginLabel(altArg || posArgs[2] || "");
+                if (cand) return cand;
+            }
+        } else if (/^(?:m|l|mention|link)$/.test(tplName)) {
+            if (posArgs[0] && posArgs[0].toLowerCase() === "en") {
+                var mCand = cleanEnglishOriginLabel(altArg || posArgs[1] || "");
+                if (mCand) return mCand;
+            }
+        }
+    }
+
+    if (/(?:英語|\{\{\s*(?:en|etyl\|en)\b|英\s*[:：])/i.test(line)) {
+        var linkMatch = line.match(/\[\[(?:[^\]|]*\|)?([A-Za-z][A-Za-z0-9\s\-'.]{1,39})\]\]/);
+        if (linkMatch) {
+            var lCand = cleanEnglishOriginLabel(linkMatch[1]);
+            if (lCand) return lCand;
+        }
+        var quoteMatch = line.match(/(?:''|「|")([A-Za-z][A-Za-z0-9\s\-'.]{1,39})(?:''|」|")/);
+        if (quoteMatch) {
+            var qCand = cleanEnglishOriginLabel(quoteMatch[1]);
+            if (qCand) return qCand;
+        }
+        var colonMatch = line.match(/英(?:語)?\s*[:：]\s*([A-Za-z][A-Za-z0-9\s\-'.]{1,39})/);
+        if (colonMatch) {
+            var cCand = cleanEnglishOriginLabel(colonMatch[1]);
+            if (cCand) return cCand;
+        }
+    }
+    return "";
+}
+
+function extractEnglishOriginFromWikipediaLead(extractText) {
+    if (!extractText) return "";
+    var parenMatch = extractText.match(/^[^（\(]{1,35}[（\(]([^）\)]{1,120})[）\)]/);
+    if (!parenMatch) return "";
+    var inside = parenMatch[1];
+
+    var enLabelMatch = inside.match(/(?:英(?:語)?|English)\s*[:：]\s*([^、,;；）\)]+)/i);
+    if (enLabelMatch) {
+        return cleanEnglishOriginLabel(enLabelMatch[1]);
+    }
+
+    if (/(?:独|仏|羅|希|伊|西|蘭|露|葡|韓|中)(?:語)?\s*[:：]|(?:ドイツ|フランス|ラテン|ギリシア|ギリシャ|イタリア|スペイン|オランダ|ロシア|ポルトガル)語/.test(inside)) {
+        return "";
+    }
+
+    var firstPart = inside.split(/[、,;；]/)[0];
+    return cleanEnglishOriginLabel(firstPart);
+}
+
 function isEnglishWord(str) {
     var s = normalizeLookupWord(str);
     if (!s) return false;
@@ -1053,12 +1147,15 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
     var results = [];
     var readings = [];
     var wordReading = "";
+    var englishOrigin = "";
     var lines = String(wikitext || "").split("\n");
     var hasLangHeader = /^==[^=].*==$/m.test(wikitext || "");
     var inTargetLangSection = !hasLangHeader;
     var inMeaningSection = false;
     var inNonDefSection = false;
+    var inEtymologySection = false;
     var targetHasKanji = (targetLang === "ja" && hasKanjiChar(targetWord));
+    var targetIsKatakanaLoanword = (targetLang === "ja" && isKatakanaLoanwordTarget(targetWord));
 
     for (var i = 0; i < lines.length; i++) {
         var line = lines[i].trim();
@@ -1068,6 +1165,7 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
             inTargetLangSection = isTargetLanguageHeader(line, targetLang, wikiLang);
             inMeaningSection = false;
             inNonDefSection = false;
+            inEtymologySection = false;
             continue;
         }
 
@@ -1076,6 +1174,7 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
         }
 
         if (/^=+.*=+$/.test(line)) {
+            inEtymologySection = /語源|Etymology/i.test(line);
             if (isNonDefinitionSubheader(line)) {
                 inNonDefSection = true;
                 inMeaningSection = false;
@@ -1090,6 +1189,10 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
                 wordReading = extractReadingFromWiktionaryLine(line);
             }
             continue;
+        }
+
+        if (targetIsKatakanaLoanword && !englishOrigin && inEtymologySection) {
+            englishOrigin = extractEnglishOriginFromWiktionaryLine(line);
         }
 
         if (targetHasKanji && !wordReading) {
@@ -1133,7 +1236,7 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
             }
         }
 
-        if (results.length >= 3 && (!targetHasKanji || wordReading)) {
+        if (results.length >= 3 && (!targetHasKanji || wordReading) && (!targetIsKatakanaLoanword || englishOrigin)) {
             break;
         }
     }
@@ -1155,6 +1258,13 @@ function parseWiktionaryWikitext(wikitext, targetWord, options) {
             for (var k = 0; k < results.length; k++) {
                 if (results[k].indexOf("【") !== 0) {
                     results[k] = prefix + results[k];
+                }
+            }
+        } else if (englishOrigin && results.length > 0) {
+            var enPrefix = "【" + englishOrigin + "】 ";
+            for (var eIdx = 0; eIdx < results.length; eIdx++) {
+                if (results[eIdx].indexOf("【") !== 0) {
+                    results[eIdx] = enPrefix + results[eIdx];
                 }
             }
         }
@@ -1181,6 +1291,7 @@ function cleanWikipediaSummary(extractText, targetWord, wikiLang) {
     }
 
     var wikiReading = "";
+    var wikiEnglishOrigin = "";
     if (hasKanjiChar(targetWord)) {
         var readingMatch = extractText.match(/^[^（\(]{1,30}[（\(]([^）\)]{1,50})[）\)]/);
         if (readingMatch) {
@@ -1189,6 +1300,8 @@ function cleanWikipediaSummary(extractText, targetWord, wikiLang) {
                 wikiReading = firstPart;
             }
         }
+    } else if (isKatakanaLoanwordTarget(targetWord)) {
+        wikiEnglishOrigin = extractEnglishOriginFromWikipediaLead(extractText);
     }
     var text = extractText.replace(/（[^）]{1,60}）/g, "").replace(/\([^\x29]{1,60}\)/g, "").trim();
     var firstSentence = text.split("。")[0];
@@ -1200,6 +1313,8 @@ function cleanWikipediaSummary(extractText, targetWord, wikiLang) {
     var result = firstSentence + "。";
     if (wikiReading) {
         result = "【" + wikiReading + "】 " + result;
+    } else if (wikiEnglishOrigin) {
+        result = "【" + wikiEnglishOrigin + "】 " + result;
     }
     if (result.length > MEANING_MAX_DISPLAY_LEN) {
         result = result.slice(0, MEANING_MAX_DISPLAY_LEN - 1) + "…";
@@ -1579,7 +1694,9 @@ function fetchWordMeaningFromGemini(word, lang) {
     var isEn = (lang === "en");
     var jaReadingInstruction = hasKanjiChar(word)
         ? "漢字を含むため先頭に【よみ】を付けてください（例: \"【おもむきぶかい】 しみじみとした味わいや風情があるさま。\"）。"
-        : "先頭に【よみ】や読み仮名は付けず、意味の説明だけを簡潔に書いてください。";
+        : isKatakanaLoanwordTarget(word)
+            ? "カタカナ語のため、英語由来の外来語であれば読み仮名の代わりに先頭へ元の英単語を【英語表記】の形式で付けてください（例: \"【agenda】 会議の議題や検討課題、行動計画。\"）。英語由来でない日本語・他言語由来の語であれば【】は付けず意味の説明だけを書いてください。"
+            : "先頭に【よみ】や読み仮名は付けず、意味の説明だけを簡潔に書いてください。";
     var promptText = isEn
         ? ("英単語・英語表現「" + word + "」の日本語での意味を、辞書風に簡潔に1〜3個挙げてください。" +
            "スラングや慣用表現ならニュアンスも含めて日本語のみで答えてください。" +
