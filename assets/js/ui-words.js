@@ -331,29 +331,39 @@ function autoFillMeaningsForWords(targetItems, options) {
     var confirmEnabled = shouldConfirmAutoMeaning();
     var foundQueue = [];
     var confirmQueue = [];
-    var chain = Promise.resolve();
+    var concurrency = Math.min(3, targetItems.length);
+    var resultsByIndex = new Array(targetItems.length);
+    var nextIdx = 0;
 
-    targetItems.forEach(function(item) {
-        chain = chain.then(function() {
-            return fetchWordMeaningCandidates(item.word).then(function(candidates) {
-                var validCandidates = Array.isArray(candidates) ? candidates : [];
-                var entry = {
-                    wordId: item.id,
-                    bookId: item.bookId,
-                    word: item.word,
-                    candidates: validCandidates
-                };
-                if (validCandidates.length > 0) {
-                    foundQueue.push(entry);
-                    confirmQueue.push(entry);
-                } else if (confirmEnabled && includeNotFoundOnConfirm) {
-                    confirmQueue.push(entry);
-                }
-            });
+    function runWorker() {
+        if (nextIdx >= targetItems.length) return Promise.resolve();
+        var currentIdx = nextIdx++;
+        var item = targetItems[currentIdx];
+        return fetchWordMeaningCandidates(item.word).then(function(candidates) {
+            resultsByIndex[currentIdx] = {
+                wordId: item.id,
+                bookId: item.bookId,
+                word: item.word,
+                candidates: Array.isArray(candidates) ? candidates : []
+            };
+        }).then(runWorker);
+    }
+
+    var workers = [];
+    for (var w = 0; w < concurrency; w++) {
+        workers.push(runWorker());
+    }
+
+    Promise.all(workers).then(function() {
+        resultsByIndex.forEach(function(entry) {
+            if (!entry) return;
+            if (entry.candidates.length > 0) {
+                foundQueue.push(entry);
+                confirmQueue.push(entry);
+            } else if (confirmEnabled && includeNotFoundOnConfirm) {
+                confirmQueue.push(entry);
+            }
         });
-    });
-
-    chain.then(function() {
         setQuickAddBusy(false);
         if (confirmEnabled) {
             if (confirmQueue.length === 0) {
