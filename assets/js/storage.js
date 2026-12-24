@@ -1285,6 +1285,116 @@ function parseBackupJsonToV2(parsed) {
     return { books: normBooks, words: normWords };
 }
 
+// 現在のデータを保持したまま、バックアップ側の不足データ・未設定項目を安全に統合（マージ）
+function mergeBackupIntoCurrentData(currentBooks, currentWords, backupBooks, backupWords) {
+    var mergedBooks = (Array.isArray(currentBooks) ? currentBooks : []).map(function(b) {
+        return Object.assign({}, b);
+    });
+    var mergedWords = (Array.isArray(currentWords) ? currentWords : []).map(function(w) {
+        return Object.assign({}, w);
+    });
+
+    var bookById = Object.create(null);
+    var isbnToBookId = Object.create(null);
+    mergedBooks.forEach(function(b) {
+        if (!b || !b.id) return;
+        bookById[b.id] = b;
+        if (b.isbn) isbnToBookId[b.isbn] = b.id;
+    });
+
+    var bookIdRemap = Object.create(null);
+    var addedBooks = 0;
+
+    (Array.isArray(backupBooks) ? backupBooks : []).forEach(function(bb) {
+        if (!bb || !bb.id) return;
+        var existing = bookById[bb.id] || (bb.isbn && isbnToBookId[bb.isbn] ? bookById[isbnToBookId[bb.isbn]] : null);
+        if (existing) {
+            bookIdRemap[bb.id] = existing.id;
+            if (!existing.cover && bb.cover) existing.cover = bb.cover;
+            if (!existing.author && bb.author) existing.author = bb.author;
+            if (!existing.isbn && bb.isbn) {
+                existing.isbn = bb.isbn;
+                isbnToBookId[bb.isbn] = existing.id;
+            }
+        } else {
+            var clonedBook = Object.assign({}, bb, { order: mergedBooks.length * 10 });
+            mergedBooks.push(clonedBook);
+            bookById[clonedBook.id] = clonedBook;
+            if (clonedBook.isbn) isbnToBookId[clonedBook.isbn] = clonedBook.id;
+            bookIdRemap[bb.id] = clonedBook.id;
+            addedBooks++;
+        }
+    });
+
+    var wordByNorm = Object.create(null);
+    var usedWordIds = Object.create(null);
+    var maxOrder = 0;
+
+    mergedWords.forEach(function(w) {
+        if (!w || !w.word) return;
+        var norm = normalizeWordKey(w.word);
+        if (norm && !wordByNorm[norm]) {
+            wordByNorm[norm] = w;
+        }
+        if (w.id) usedWordIds[w.id] = true;
+        if (typeof w.order === "number" && w.order > maxOrder) {
+            maxOrder = w.order;
+        }
+    });
+
+    var addedWords = 0;
+    var updatedWords = 0;
+
+    (Array.isArray(backupWords) ? backupWords : []).forEach(function(bw) {
+        if (!bw || !bw.word) return;
+        var norm = normalizeWordKey(bw.word);
+        if (!norm) return;
+
+        var rawBookId = bw.bookId || "uncategorized";
+        var mappedBookId = (rawBookId !== "uncategorized" && bookIdRemap[rawBookId])
+            ? bookIdRemap[rawBookId]
+            : (rawBookId !== "uncategorized" && bookById[rawBookId] ? rawBookId : "uncategorized");
+
+        var existingWord = wordByNorm[norm];
+        if (!existingWord) {
+            var nextId = (bw.id && !usedWordIds[bw.id]) ? bw.id : generateNewWordId();
+            usedWordIds[nextId] = true;
+            maxOrder += 10;
+            var clonedWord = Object.assign({}, bw, {
+                id: nextId,
+                bookId: mappedBookId,
+                order: maxOrder
+            });
+            mergedWords.push(clonedWord);
+            wordByNorm[norm] = clonedWord;
+            addedWords++;
+        } else {
+            var didUpdate = false;
+            var curHasInfo = Boolean((existingWord.meaning && existingWord.meaning.trim() !== "") || existingWord.noMeaningNeeded);
+            var bakHasMeaning = Boolean(bw.meaning && bw.meaning.trim() !== "");
+            if (!curHasInfo && (bakHasMeaning || bw.noMeaningNeeded)) {
+                existingWord.meaning = bakHasMeaning ? bw.meaning : "";
+                existingWord.isAutoMeaning = bakHasMeaning ? Boolean(bw.isAutoMeaning) : false;
+                existingWord.noMeaningNeeded = bakHasMeaning ? false : Boolean(bw.noMeaningNeeded);
+                didUpdate = true;
+            }
+            if ((!existingWord.bookId || existingWord.bookId === "uncategorized") && mappedBookId !== "uncategorized") {
+                existingWord.bookId = mappedBookId;
+                didUpdate = true;
+            }
+            if (didUpdate) updatedWords++;
+        }
+    });
+
+    return {
+        books: mergedBooks,
+        words: mergedWords,
+        addedBooks: addedBooks,
+        addedWords: addedWords,
+        updatedWords: updatedWords
+    };
+}
+
 function importBackupJsonFile(file) {
     if (!file) return;
     var reader = new FileReader();
@@ -1298,21 +1408,27 @@ function importBackupJsonFile(file) {
                 return;
             }
 
+            var preview = mergeBackupIntoCurrentData(bookList, wordList, restored.books, restored.words);
+            if (preview.addedBooks === 0 && preview.addedWords === 0 && preview.updatedWords === 0) {
+                alert("バックアップ内のデータはすべてすでに登録済みのため、変更はありませんでした。");
+                return;
+            }
+
+            var detailParts = [];
+            if (preview.addedBooks > 0) detailParts.push("グループ追加 " + preview.addedBooks + " 件");
+            if (preview.addedWords > 0) detailParts.push("単語追加 " + preview.addedWords + " 件");
+            if (preview.updatedWords > 0) detailParts.push("未設定項目の補完 " + preview.updatedWords + " 件");
+
             var ok = confirm(
-                "バックアップから復元しますか？\n" +
-                "対象：グループ " + restored.books.length + " 件・単語 " + restored.words.length + " 件\n" +
-                "※現在のデータはこのバックアップの内容で置き換わります。"
+                "バックアップデータを現在のデータに統合しますか？\n" +
+                "反映内容：" + detailParts.join("・") + "\n" +
+                "※現在の単語・グループは削除されません。"
             );
             if (!ok) return;
 
-            bookList = restored.books;
-            wordList = restored.words;
-            currentBookTab = "all_books";
-            listPageIndex = 0;
+            bookList = preview.books;
+            wordList = preview.words;
             editingWordId = null;
-            try {
-                sessionStorage.setItem("kuji_book_tab", currentBookTab);
-            } catch (err) {}
 
             deduplicateDataInPlace();
             if (typeof resetDrawDeck === "function") {
@@ -1322,7 +1438,7 @@ function importBackupJsonFile(file) {
             refreshUI();
 
             if (typeof showSaveFeedback === "function") {
-                showSaveFeedback("バックアップから復元しました（グループ " + bookList.length + "件・単語 " + wordList.length + "件）");
+                showSaveFeedback("バックアップを統合しました（" + detailParts.join("・") + "）");
             }
         } catch (err) {
             console.error("Backup import error:", err);
