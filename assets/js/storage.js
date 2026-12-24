@@ -384,15 +384,20 @@ function parseLegacyBulkTextToV2(text) {
                     bookCoverCache[bId] = bCover;
                     if (bIsbn) bookCoverCache[bIsbn] = bCover;
                 }
-                parsedBooks.push({
+                var normBook = normalizeBookRecord({
                     id: bId,
                     isbn: bIsbn,
                     title: bTitle,
                     author: bAuthor,
                     cover: bCover,
+                    pinned: false,
+                    archived: false,
                     order: parsedBooks.length * 10,
                     createdAt: 0
-                });
+                }, parsedBooks.length);
+                if (normBook) {
+                    parsedBooks.push(normBook);
+                }
             }
             activeBookId = bId;
             continue;
@@ -421,7 +426,7 @@ function parseLegacyBulkTextToV2(text) {
 
         if (!word) continue;
         wordSeq++;
-        parsedWords.push({
+        var normWord = normalizeWordRecord({
             id: generateDeterministicWordId(word),
             word: word,
             meaning: meaning,
@@ -430,7 +435,10 @@ function parseLegacyBulkTextToV2(text) {
             noMeaningNeeded: noMeaningNeeded,
             order: wordSeq * 10,
             createdAt: 0
-        });
+        }, wordSeq - 1);
+        if (normWord) {
+            parsedWords.push(normWord);
+        }
     }
 
     return {
@@ -541,7 +549,10 @@ function storeLocalData(updatedAt, markPending) {
 // ローカル保存＋クラウド差分同期の一括実行
 function saveAllData(debounceCloud) {
     deduplicateDataInPlace();
-    var now = Date.now();
+    var lastCloudTs = (cloudStateCache && typeof cloudStateCache.lastClientUpdatedAt === "number")
+        ? cloudStateCache.lastClientUpdatedAt
+        : 0;
+    var now = Math.max(Date.now(), lastCloudTs);
     storeLocalData(now, true);
 
     if (currentUser && fbDb && cloudStateCache) {
@@ -677,7 +688,10 @@ function isDataEqual(booksA, wordsA, booksB, wordsB) {
 function pushLocalToCloud(clientTime) {
     if (!currentUser || !fbDb) return Promise.resolve();
 
-    var ts = clientTime || Date.now();
+    var lastCloudTs = (cloudStateCache && typeof cloudStateCache.lastClientUpdatedAt === "number")
+        ? cloudStateCache.lastClientUpdatedAt
+        : 0;
+    var ts = Math.max(clientTime || Date.now(), lastCloudTs);
     var currentBooksMap = {};
     var currentBooksJson = {};
     bookList.forEach(function(b, idx) {
@@ -736,7 +750,8 @@ function pushLocalToCloud(clientTime) {
         cloudStateCache = {
             isV2: true,
             booksJson: currentBooksJson,
-            wordsJson: currentWordsJson
+            wordsJson: currentWordsJson,
+            lastClientUpdatedAt: ts
         };
         if (Number(localStorage.getItem("kuji_updated_at") || 0) <= ts) {
             localStorage.removeItem("kuji_pending_sync");
@@ -1106,13 +1121,14 @@ function startCloudSync(user) {
         if (snapshot.exists()) {
             var data = snapshot.val();
             var cloudParsed = parseCloudSnapshotToV2(data);
+            var cloudUpdatedAt = (data && typeof data.clientUpdatedAt === "number") ? data.clientUpdatedAt : 0;
             cloudStateCache = {
                 isV2: cloudParsed.isV2,
                 booksJson: cloudParsed.booksJson,
-                wordsJson: cloudParsed.wordsJson
+                wordsJson: cloudParsed.wordsJson,
+                lastClientUpdatedAt: cloudUpdatedAt
             };
 
-            var cloudUpdatedAt = (data && typeof data.clientUpdatedAt === "number") ? data.clientUpdatedAt : 0;
             var hasCloudData = (cloudParsed.books.length > 0 || cloudParsed.words.length > 0);
 
             // ① 同一ユーザーのローカルがクラウドより明確に新しい場合のみクラウドへ送信（古い端末の未同期フラグによるクラウド巻き戻しを防止）
@@ -1149,7 +1165,7 @@ function startCloudSync(user) {
             }
             updateSyncStatus("同期済み", true);
         } else {
-            cloudStateCache = { isV2: true, booksJson: {}, wordsJson: {} };
+            cloudStateCache = { isV2: true, booksJson: {}, wordsJson: {}, lastClientUpdatedAt: 0 };
             if (hasLocalData && hasPendingLocal) {
                 pushLocalToCloud(Date.now());
             } else {
