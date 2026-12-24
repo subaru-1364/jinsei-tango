@@ -29,7 +29,7 @@ function getPrimaryModel() {
         model: "gemini-3.5-flash-lite",
         generationConfig: {
             temperature: 0.2,
-            maxOutputTokens: 512,
+            maxOutputTokens: 1024,
             responseMimeType: "application/json"
         }
     });
@@ -44,7 +44,7 @@ function getFallbackModel() {
         model: "gemini-3.5-flash-lite",
         generationConfig: {
             temperature: 0.2,
-            maxOutputTokens: 1024
+            maxOutputTokens: 1536
         }
     });
     return cachedFallbackModel;

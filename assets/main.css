@@ -1500,7 +1500,15 @@ html.auth-hint-pending #gate-local-btn {
     color: var(--text-secondary);
 }
 
+.candidate-item {
+    display: flex;
+    align-items: stretch;
+    gap: 0.3rem;
+}
+
 .candidate-chip {
+    flex: 1;
+    min-width: 0;
     text-align: left;
     font-family: inherit;
     font-size: 0.75rem;
@@ -1520,17 +1528,28 @@ html.auth-hint-pending #gate-local-btn {
     border-color: var(--text-primary);
 }
 
-.candidate-ai-tag {
-    display: inline-block;
-    font-size: 0.68rem;
+.candidate-append-btn {
+    flex-shrink: 0;
+    width: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 0.85rem;
     font-weight: 700;
-    line-height: 1.2;
-    padding: 0.08rem 0.35rem;
-    border-radius: 3px;
-    background-color: #eef2ff;
-    color: #3730a3;
-    border: 1px solid #c7d2fe;
-    vertical-align: 0.04em;
+    color: var(--text-secondary);
+    background-color: #f4f3ef;
+    border: 1px solid #d4d2c8;
+    border-radius: 4px;
+    cursor: pointer;
+    padding: 0;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.candidate-append-btn:hover {
+    background-color: #e7e5de;
+    border-color: var(--text-primary);
+    color: var(--text-primary);
 }
 
 .btn-inline-dict {

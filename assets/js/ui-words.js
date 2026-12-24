@@ -452,17 +452,70 @@ function handleModalMeaningKeydown(event) {
 }
 
 function appendCandidateChipLabel(btn, idx, word, cand) {
-    var isAi = (typeof isAiMeaningCandidate === "function") && isAiMeaningCandidate(word, cand);
-    if (isAi) {
-        btn.appendChild(document.createTextNode("候補" + (idx + 1) + " "));
-        var aiTag = document.createElement("span");
-        aiTag.className = "candidate-ai-tag";
-        aiTag.textContent = "AI";
-        btn.appendChild(aiTag);
-        btn.appendChild(document.createTextNode(": " + cand));
-    } else {
-        btn.textContent = "候補" + (idx + 1) + ": " + cand;
+    btn.textContent = "候補" + (idx + 1) + ": " + cand;
+}
+
+function appendCandidateMeaningText(currentText, cand) {
+    var existing = String(currentText || "").trim();
+    var addition = String(cand || "").trim();
+    if (!addition) return existing;
+    if (!existing) return addition.slice(0, MAX_MEANING_LENGTH);
+
+    // 既存テキストのいずれかの行頭に同じ【よみ】等がある場合は重複を省略する
+    var existingLines = existing.split("\n").map(function(l) { return l.trim(); });
+    var addPrefixMatch = addition.match(/^(【[^】]{1,40}】)\s*(.*)$/);
+    var addBody = addition;
+    if (addPrefixMatch && addPrefixMatch[2]) {
+        var prefix = addPrefixMatch[1];
+        var hasSamePrefix = existingLines.some(function(line) {
+            return line.indexOf(prefix) === 0;
+        });
+        if (hasSamePrefix) {
+            addBody = addPrefixMatch[2].trim();
+        }
     }
+
+    // すでに同じ候補が含まれている場合は重複追加しない
+    if (existingLines.indexOf(addition) !== -1 || existingLines.indexOf(addBody) !== -1) {
+        return existing;
+    }
+
+    var combined = existing + "\n" + addBody;
+    return combined.slice(0, MAX_MEANING_LENGTH);
+}
+
+function createCandidateItemElement(idx, word, cand, options) {
+    var opts = options || {};
+    var row = document.createElement("div");
+    row.className = "candidate-item";
+
+    var chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = opts.isActive ? "candidate-chip active" : "candidate-chip";
+    appendCandidateChipLabel(chip, idx, word, cand);
+    chip.addEventListener("click", function() {
+        if (typeof opts.onReplace === "function") {
+            opts.onReplace(chip);
+        }
+    });
+    row.appendChild(chip);
+
+    if (opts.showAppend) {
+        var addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "candidate-append-btn";
+        addBtn.textContent = "＋";
+        addBtn.title = "現在の意味にこの候補を追記";
+        addBtn.setAttribute("aria-label", "候補" + (idx + 1) + "を追記");
+        addBtn.addEventListener("click", function() {
+            if (typeof opts.onAppend === "function") {
+                opts.onAppend(chip);
+            }
+        });
+        row.appendChild(addBtn);
+    }
+
+    return row;
 }
 
 function renderCurrentMeaningConfirmModal() {
@@ -509,29 +562,41 @@ function renderCurrentMeaningConfirmModal() {
     }
     if (list) {
         list.textContent = "";
+        var showAppendBtn = current.candidates.length > 1;
         current.candidates.forEach(function(cand, idx) {
-            var btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = (idx === 0) ? "candidate-chip active" : "candidate-chip";
-            appendCandidateChipLabel(btn, idx, current.word, cand);
-            btn.addEventListener("click", function() {
-                if (input) {
-                    input.value = cand;
-                    handleModalMeaningInput();
+            var itemEl = createCandidateItemElement(idx, current.word, cand, {
+                isActive: idx === 0,
+                showAppend: showAppendBtn,
+                onReplace: function(chipEl) {
+                    if (input) {
+                        input.value = cand;
+                        handleModalMeaningInput();
+                    }
+                    var allChips = list.querySelectorAll(".candidate-chip");
+                    for (var k = 0; k < allChips.length; k++) {
+                        allChips[k].classList.remove("active");
+                    }
+                    chipEl.classList.add("active");
+                },
+                onAppend: function(chipEl) {
+                    if (input) {
+                        input.value = appendCandidateMeaningText(input.value, cand);
+                        handleModalMeaningInput();
+                    }
+                    chipEl.classList.add("active");
                 }
-                var allChips = list.querySelectorAll(".candidate-chip");
-                for (var k = 0; k < allChips.length; k++) {
-                    allChips[k].classList.remove("active");
-                }
-                btn.classList.add("active");
             });
-            list.appendChild(btn);
+            list.appendChild(itemEl);
         });
     }
     if (guideText) {
-        guideText.textContent = (current.candidates.length > 0)
-            ? "辞書から以下の意味が見つかりました。この意味で登録しますか？（直接書き換えも可能です）"
-            : "辞書候補が見つかりませんでした。意味を直接入力するか、そのまま登録できます：";
+        if (current.candidates.length > 1) {
+            guideText.textContent = "自動取得した意味の候補です（誤りを含む場合があります）。タップで切り替え、＋で追記できます：";
+        } else if (current.candidates.length === 1) {
+            guideText.textContent = "自動取得した意味の候補です（誤りを含む場合があります）。確認・編集して登録できます：";
+        } else {
+            guideText.textContent = "意味の候補が見つかりませんでした。意味を直接入力するか、そのまま登録できます：";
+        }
     }
 
     modal.style.display = "flex";
@@ -891,16 +956,21 @@ function showInlineDictionaryCandidates(id, word) {
             return;
         }
         candidates.forEach(function(cand, idx) {
-            var chip = document.createElement("button");
-            chip.type = "button";
-            chip.className = "candidate-chip";
-            appendCandidateChipLabel(chip, idx, word, cand);
-            chip.addEventListener("click", function() {
-                input.value = cand;
-                autoResizeMeaningTextarea(input);
-                input.focus();
+            var itemEl = createCandidateItemElement(idx, word, cand, {
+                isActive: false,
+                showAppend: true,
+                onReplace: function() {
+                    input.value = cand;
+                    autoResizeMeaningTextarea(input);
+                    input.focus();
+                },
+                onAppend: function() {
+                    input.value = appendCandidateMeaningText(input.value, cand);
+                    autoResizeMeaningTextarea(input);
+                    input.focus();
+                }
             });
-            box.appendChild(chip);
+            box.appendChild(itemEl);
         });
     });
 }

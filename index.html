@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=130">
+    <link rel="stylesheet" href="./assets/main.css?v=132">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -41,11 +41,11 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
     <script src="./assets/js/config.js?v=103" defer></script>
     <script src="./assets/js/storage.js?v=107" defer></script>
-    <script type="module" src="./assets/js/firebase-ai.js?v=3"></script>
-    <script src="./assets/js/api.js?v=108" defer></script>
+    <script type="module" src="./assets/js/firebase-ai.js?v=4"></script>
+    <script src="./assets/js/api.js?v=115" defer></script>
     <script src="./assets/js/kuji.js?v=95" defer></script>
     <script src="./assets/js/ui-books.js?v=107" defer></script>
-    <script src="./assets/js/ui-words.js?v=115" defer></script>
+    <script src="./assets/js/ui-words.js?v=118" defer></script>
     <script src="./assets/js/app.js?v=100" defer></script>
 </head>
 <body>
@@ -200,7 +200,7 @@
                     <h3 id="modal-word-title" class="modal-word-title"></h3>
                     <button type="button" id="modal-close-btn" class="modal-close-btn" onclick="resolveMeaningModal('skip_all')" aria-label="閉じる（残りをスキップ）" title="閉じる（残りをスキップ）">×</button>
                 </div>
-                <p id="modal-guide-text" class="modal-guide">辞書から以下の意味が見つかりました。この意味で登録しますか？（直接書き換えも可能です）</p>
+                <p id="modal-guide-text" class="modal-guide">自動取得した意味の候補です（誤りを含む場合があります）。確認・編集して登録できます：</p>
                 <div id="modal-candidates-list" class="modal-candidates-list"></div>
                 <div class="modal-input-group">
                     <label for="modal-meaning-input" class="modal-input-label">登録する意味（直接入力・編集できます）</label>
