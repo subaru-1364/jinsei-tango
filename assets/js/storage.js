@@ -753,6 +753,9 @@ function pushLocalToCloud(clientTime) {
             wordsJson: currentWordsJson,
             lastClientUpdatedAt: ts
         };
+        try {
+            localStorage.setItem("kuji_last_synced_cloud_at", String(ts));
+        } catch (e) {}
         if (Number(localStorage.getItem("kuji_updated_at") || 0) <= ts) {
             localStorage.removeItem("kuji_pending_sync");
         }
@@ -760,6 +763,54 @@ function pushLocalToCloud(clientTime) {
     }).catch(function(err) {
         console.error("Cloud save error:", err);
         updateSyncStatus("同期エラー", false);
+    });
+}
+
+// オンライン復帰・PWAバックグラウンド復帰時に未同期データを自動再送信
+function flushPendingCloudSync(forceIfTimerOnly) {
+    if (!currentUser || !fbDb || !cloudStateCache) return;
+    if (getLocalDataOwnerUid() !== currentUser.uid) return;
+
+    var hasTimer = Boolean(cloudSaveTimer);
+    var hasPending = false;
+    try {
+        hasPending = (localStorage.getItem("kuji_pending_sync") === "1");
+    } catch (e) {}
+
+    if (forceIfTimerOnly && !hasTimer) return;
+    if (!hasTimer && !hasPending) return;
+
+    if (cloudSaveTimer) {
+        clearTimeout(cloudSaveTimer);
+        cloudSaveTimer = null;
+    }
+
+    var localUpdatedAt = 0;
+    try {
+        localUpdatedAt = Number(localStorage.getItem("kuji_updated_at") || 0);
+    } catch (e) {}
+    updateSyncStatus("再同期中...", true);
+    pushLocalToCloud(localUpdatedAt || Date.now());
+}
+
+var hasRegisteredSyncLifecycleListeners = false;
+function registerSyncLifecycleListeners() {
+    if (hasRegisteredSyncLifecycleListeners) return;
+    hasRegisteredSyncLifecycleListeners = true;
+
+    window.addEventListener("online", function() {
+        flushPendingCloudSync(false);
+    });
+    window.addEventListener("pageshow", function() {
+        flushPendingCloudSync(false);
+    });
+    document.addEventListener("visibilitychange", function() {
+        if (document.visibilityState === "visible") {
+            flushPendingCloudSync(false);
+        } else if (document.visibilityState === "hidden") {
+            // iPhone PWA等でアプリを閉じる直前にデバウンス待ちの送信があれば即座に開始
+            flushPendingCloudSync(true);
+        }
     });
 }
 
@@ -834,6 +885,7 @@ function clearLocalUserData() {
         localStorage.removeItem(LOCAL_STORAGE_V2_KEY);
         localStorage.removeItem("kuji_updated_at");
         localStorage.removeItem("kuji_pending_sync");
+        localStorage.removeItem("kuji_last_synced_cloud_at");
         localStorage.removeItem("kuji_last_uid");
         clearLegacyLocalKeys();
         sessionStorage.removeItem("kuji_book_tab");
@@ -1047,7 +1099,14 @@ function handleAuthClick() {
     }
     var activeUser = currentUser || (fbAuth ? fbAuth.currentUser : null);
     if (activeUser) {
-        if (confirm("ログアウトしますか？")) {
+        var hasUnsynced = false;
+        try {
+            hasUnsynced = (localStorage.getItem("kuji_pending_sync") === "1") && (getLocalDataOwnerUid() === activeUser.uid);
+        } catch (e) {}
+        var confirmMsg = hasUnsynced
+            ? "まだクラウドに同期されていない単語・グループがあります。\nこのままログアウトすると未同期のデータは消去されます。\n（ネット接続を確認して「同期済み」になるのを待つことをおすすめします）\n\n本当にログアウトしますか？"
+            : "ログアウトしますか？";
+        if (confirm(confirmMsg)) {
             clearAuthPending();
             clearLocalUserData();
             fbAuth.signOut().then(function() {
@@ -1099,6 +1158,7 @@ function startCloudSync(user) {
         isInitialCloudLoading = false;
         return;
     }
+    registerSyncLifecycleListeners();
     if (activeDbRef) activeDbRef.off();
 
     var ownerUid = getLocalDataOwnerUid();
@@ -1130,25 +1190,46 @@ function startCloudSync(user) {
             };
 
             var hasCloudData = (cloudParsed.books.length > 0 || cloudParsed.words.length > 0);
+            var lastSyncedCloudAt = Number(localStorage.getItem("kuji_last_synced_cloud_at") || 0);
 
-            // ① 同一ユーザーのローカルがクラウドより明確に新しい場合のみクラウドへ送信（古い端末の未同期フラグによるクラウド巻き戻しを防止）
+            // ① 未同期のローカル変更と他端末によるクラウド更新が衝突した場合は、上書きせず両方を統合（マージ）
+            var isCloudChangedSinceLastSync = hasCloudData && (cloudUpdatedAt > lastSyncedCloudAt);
+            var isConflictWithPendingLocal = hasPendingLocal && hasLocalData && isCloudChangedSinceLastSync &&
+                !isDataEqual(bookList, wordList, cloudParsed.books, cloudParsed.words);
+
+            if (isConflictWithPendingLocal) {
+                var merged = mergeBackupIntoCurrentData(bookList, wordList, cloudParsed.books, cloudParsed.words);
+                bookList = merged.books;
+                wordList = merged.words;
+                deduplicateDataInPlace();
+                var mergedTs = Math.max(Date.now(), localUpdatedAt, cloudUpdatedAt);
+                storeLocalData(mergedTs, true);
+                refreshUI();
+                pushLocalToCloud(mergedTs);
+                return;
+            }
+
+            // ② 同一ユーザーのローカルがクラウドより明確に新しい場合のみクラウドへ送信
             var isLocalNewerThanCloud = (localUpdatedAt > cloudUpdatedAt) || (cloudUpdatedAt === 0 && hasPendingLocal);
             if (isLocalNewerThanCloud && hasLocalData) {
                 pushLocalToCloud(localUpdatedAt || Date.now());
                 return;
             }
 
-            // ② クラウド側データをローカルへ反映
+            // ③ クラウド側データをローカルへ反映
             if (cloudUpdatedAt >= localUpdatedAt || !hasLocalData) {
                 var same = isDataEqual(bookList, wordList, cloudParsed.books, cloudParsed.words);
                 bookList = cloudParsed.books;
                 wordList = cloudParsed.words;
                 deduplicateDataInPlace();
                 var didMigrateNewest = migrateBookListToNewestFirstOnce();
-                var nextTs = didMigrateNewest ? Date.now() : (cloudUpdatedAt || Date.now());
+                var nextTs = didMigrateNewest ? Math.max(Date.now(), cloudUpdatedAt) : (cloudUpdatedAt || Date.now());
                 storeLocalData(nextTs, didMigrateNewest);
                 if (!didMigrateNewest) {
                     localStorage.removeItem("kuji_pending_sync");
+                    if (cloudUpdatedAt > 0) {
+                        try { localStorage.setItem("kuji_last_synced_cloud_at", String(cloudUpdatedAt)); } catch (e) {}
+                    }
                 }
 
                 if (!same || wasInitialLoading || didMigrateNewest) {
