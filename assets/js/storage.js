@@ -457,9 +457,7 @@ function loadLocalData() {
                 wordList.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
 
                 var didDeduplicate = deduplicateDataInPlace();
-                if (migrateBookListToNewestFirstOnce()) {
-                    storeLocalData(Date.now(), true);
-                } else if (didDeduplicate) {
+                if (didDeduplicate) {
                     var existingTs = Number(localStorage.getItem("kuji_updated_at") || parsed.updatedAt || 0);
                     storeLocalData(existingTs, false);
                 }
@@ -546,7 +544,7 @@ function saveAllData(debounceCloud) {
     var now = Date.now();
     storeLocalData(now, true);
 
-    if (currentUser && fbDb) {
+    if (currentUser && fbDb && cloudStateCache) {
         updateSyncStatus("同期中...", true);
         if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
         var delay = debounceCloud ? 180 : 0;
@@ -1117,8 +1115,9 @@ function startCloudSync(user) {
             var cloudUpdatedAt = (data && typeof data.clientUpdatedAt === "number") ? data.clientUpdatedAt : 0;
             var hasCloudData = (cloudParsed.books.length > 0 || cloudParsed.words.length > 0);
 
-            // ① 同一ユーザーのローカルに未送信の変更がある、またはローカルのほうが新しい場合はクラウドへ送信
-            if ((hasPendingLocal || localUpdatedAt > cloudUpdatedAt) && hasLocalData) {
+            // ① 同一ユーザーのローカルがクラウドより明確に新しい場合のみクラウドへ送信（古い端末の未同期フラグによるクラウド巻き戻しを防止）
+            var isLocalNewerThanCloud = (localUpdatedAt > cloudUpdatedAt) || (cloudUpdatedAt === 0 && hasPendingLocal);
+            if (isLocalNewerThanCloud && hasLocalData) {
                 pushLocalToCloud(localUpdatedAt || Date.now());
                 return;
             }
@@ -1168,4 +1167,154 @@ function startCloudSync(user) {
         if (wasInitialLoading) refreshUI();
         updateSyncStatus("設定確認", false);
     });
+}
+
+// ==================== バックアップ保存（JSONエクスポート） / 復元（インポート） ====================
+
+function exportBackupJson() {
+    var now = new Date();
+    var pad = function(n) { return String(n).padStart(2, "0"); };
+    var stamp = now.getFullYear() +
+        pad(now.getMonth() + 1) +
+        pad(now.getDate()) + "-" +
+        pad(now.getHours()) +
+        pad(now.getMinutes()) +
+        pad(now.getSeconds());
+
+    var payload = {
+        app: "jinsei-tango",
+        version: DATA_SCHEMA_VERSION,
+        exportedAt: now.toISOString(),
+        books: bookList.map(function(b, idx) {
+            return toCloudBookRecord(b, idx);
+        }),
+        words: wordList.map(function(w) {
+            return {
+                id: String(w.id || "").slice(0, MAX_ENTITY_ID_LENGTH),
+                word: String(w.word || "").slice(0, MAX_WORD_LENGTH),
+                meaning: String(w.meaning || "").slice(0, MAX_MEANING_LENGTH),
+                bookId: String(w.bookId || "uncategorized").slice(0, MAX_ENTITY_ID_LENGTH),
+                isAutoMeaning: Boolean(w.isAutoMeaning),
+                noMeaningNeeded: Boolean(w.noMeaningNeeded),
+                order: typeof w.order === "number" ? w.order : 0,
+                createdAt: w.createdAt || 0
+            };
+        })
+    };
+
+    try {
+        var jsonText = JSON.stringify(payload, null, 2);
+        var blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "jinsei-tango-backup-" + stamp + ".json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+
+        if (typeof showSaveFeedback === "function") {
+            showSaveFeedback("バックアップを保存しました（グループ " + bookList.length + "件・単語 " + wordList.length + "件）");
+        }
+    } catch (e) {
+        console.error("Backup export error:", e);
+        alert("バックアップの保存に失敗しました。");
+    }
+}
+
+function parseBackupJsonToV2(parsed) {
+    if (!parsed || typeof parsed !== "object") return null;
+
+    var target = parsed;
+    // Firebase コンソールからエクスポートした { users: { <uid>: { ... } } } 形式にも対応
+    if (!target.books && !target.words && target.users && typeof target.users === "object") {
+        var uids = Object.keys(target.users);
+        if (uids.length > 0 && target.users[uids[0]] && typeof target.users[uids[0]] === "object") {
+            target = target.users[uids[0]];
+        }
+    }
+
+    var rawBooksList = [];
+    if (Array.isArray(target.books)) {
+        rawBooksList = target.books;
+    } else if (target.books && typeof target.books === "object") {
+        rawBooksList = Object.keys(target.books).map(function(k) {
+            var item = target.books[k];
+            return (item && typeof item === "object") ? Object.assign({ id: k }, item) : null;
+        }).filter(Boolean);
+    }
+
+    var rawWordsList = [];
+    if (Array.isArray(target.words)) {
+        rawWordsList = target.words;
+    } else if (target.words && typeof target.words === "object") {
+        rawWordsList = Object.keys(target.words).map(function(k) {
+            var item = target.words[k];
+            return (item && typeof item === "object") ? Object.assign({ id: k }, item) : null;
+        }).filter(Boolean);
+    }
+
+    if (!Array.isArray(target.books) && !(target.books && typeof target.books === "object") &&
+        !Array.isArray(target.words) && !(target.words && typeof target.words === "object")) {
+        return null;
+    }
+
+    var normBooks = rawBooksList.map(normalizeBookRecord).filter(Boolean);
+    normBooks.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
+
+    var normWords = rawWordsList.map(normalizeWordRecord).filter(Boolean);
+    normWords.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
+
+    return { books: normBooks, words: normWords };
+}
+
+function importBackupJsonFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            var text = String((e && e.target && e.target.result) || "");
+            var parsed = JSON.parse(text);
+            var restored = parseBackupJsonToV2(parsed);
+            if (!restored) {
+                alert("バックアップファイルの形式が正しくありません。");
+                return;
+            }
+
+            var ok = confirm(
+                "バックアップから復元しますか？\n" +
+                "対象：グループ " + restored.books.length + " 件・単語 " + restored.words.length + " 件\n" +
+                "※現在のデータはこのバックアップの内容で置き換わります。"
+            );
+            if (!ok) return;
+
+            bookList = restored.books;
+            wordList = restored.words;
+            currentBookTab = "all_books";
+            listPageIndex = 0;
+            editingWordId = null;
+            try {
+                sessionStorage.setItem("kuji_book_tab", currentBookTab);
+            } catch (err) {}
+
+            deduplicateDataInPlace();
+            if (typeof resetDrawDeck === "function") {
+                resetDrawDeck();
+            }
+            saveAllData(false);
+            refreshUI();
+
+            if (typeof showSaveFeedback === "function") {
+                showSaveFeedback("バックアップから復元しました（グループ " + bookList.length + "件・単語 " + wordList.length + "件）");
+            }
+        } catch (err) {
+            console.error("Backup import error:", err);
+            alert("JSONファイルの読み込みに失敗しました。ファイルが破損していないか確認してください。");
+        }
+    };
+    reader.onerror = function() {
+        alert("ファイルの読み込みに失敗しました。");
+    };
+    reader.readAsText(file, "utf-8");
 }

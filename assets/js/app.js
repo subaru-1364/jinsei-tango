@@ -55,6 +55,31 @@ function handleAuthFromMenu() {
     handleAuthClick();
 }
 
+function handleBackupExportFromMenu() {
+    closeSettingsMenu();
+    if (typeof exportBackupJson === "function") {
+        exportBackupJson();
+    }
+}
+
+function handleBackupImportFromMenu() {
+    closeSettingsMenu();
+    var fileInput = document.getElementById("backup-file-input");
+    if (fileInput) {
+        fileInput.value = "";
+        fileInput.click();
+    }
+}
+
+function handleBackupFileChange(inputEl) {
+    if (!inputEl || !inputEl.files || !inputEl.files[0]) return;
+    var file = inputEl.files[0];
+    inputEl.value = "";
+    if (typeof importBackupJsonFile === "function") {
+        importBackupJsonFile(file);
+    }
+}
+
 function closeSyncTooltip() {
     var wrap = document.querySelector(".sync-status-wrap");
     if (wrap) wrap.classList.remove("is-tooltip-open");

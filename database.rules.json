@@ -10,7 +10,7 @@
           ".validate": "newData.isNumber() && newData.val() === 2"
         },
         "clientUpdatedAt": {
-          ".validate": "newData.isNumber()"
+          ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())"
         },
         "updatedAt": {
           ".validate": "newData.isNumber()"

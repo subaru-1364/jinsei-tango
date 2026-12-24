@@ -919,6 +919,12 @@ html.auth-hint-pending #gate-local-btn {
     background: #f4f3ef;
 }
 
+.header-menu-divider {
+    height: 1px;
+    background: #eceae2;
+    margin: 0.15rem 0.2rem;
+}
+
 .btn-add-word .btn-label-short {
     display: none;
 }

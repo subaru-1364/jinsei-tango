@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=132">
+    <link rel="stylesheet" href="./assets/main.css?v=133">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -40,13 +40,13 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
     <script src="./assets/js/config.js?v=103" defer></script>
-    <script src="./assets/js/storage.js?v=107" defer></script>
+    <script src="./assets/js/storage.js?v=109" defer></script>
     <script type="module" src="./assets/js/firebase-ai.js?v=4"></script>
     <script src="./assets/js/api.js?v=115" defer></script>
     <script src="./assets/js/kuji.js?v=95" defer></script>
     <script src="./assets/js/ui-books.js?v=107" defer></script>
     <script src="./assets/js/ui-words.js?v=118" defer></script>
-    <script src="./assets/js/app.js?v=100" defer></script>
+    <script src="./assets/js/app.js?v=101" defer></script>
 </head>
 <body>
     <div class="app-wrapper">
@@ -88,8 +88,12 @@
                         </button>
                         <div id="header-settings-menu" class="header-dropdown-menu" role="menu" style="display: none;">
                             <div id="settings-menu-sync-info" class="header-menu-info">同期中</div>
+                            <button type="button" id="backup-export-btn" class="header-menu-item" role="menuitem" onclick="handleBackupExportFromMenu()">バックアップを保存</button>
+                            <button type="button" id="backup-import-btn" class="header-menu-item" role="menuitem" onclick="handleBackupImportFromMenu()">バックアップから復元</button>
+                            <div class="header-menu-divider" role="separator"></div>
                             <button type="button" id="auth-btn" class="header-menu-item" role="menuitem" onclick="handleAuthFromMenu()">ログアウト</button>
                         </div>
+                        <input type="file" id="backup-file-input" accept=".json,application/json" style="display: none;" onchange="handleBackupFileChange(this)">
                     </div>
                 </div>
             </header>
