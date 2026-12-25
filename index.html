@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="./assets/icon.png?v=6">
     <link rel="apple-touch-icon" href="./assets/icon.png?v=6">
 
-    <link rel="stylesheet" href="./assets/main.css?v=133">
+    <link rel="stylesheet" href="./assets/main.css?v=134">
     <script>
         // ログイン状態・リダイレクト復帰の事前判定（初期レンダリング時の画面チラつき・再ゲート表示を防止）
         (function() {
@@ -40,7 +40,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
     <script src="./assets/js/config.js?v=103" defer></script>
-    <script src="./assets/js/storage.js?v=112" defer></script>
+    <script src="./assets/js/storage.js?v=113" defer></script>
     <script type="module" src="./assets/js/firebase-ai.js?v=4"></script>
     <script src="./assets/js/api.js?v=115" defer></script>
     <script src="./assets/js/kuji.js?v=95" defer></script>
@@ -97,6 +97,15 @@
                     </div>
                 </div>
             </header>
+
+            <!-- クラウド未保存・同期エラー警告バナー（通常時は非表示） -->
+            <div id="sync-warning-banner" class="sync-warning-banner" role="alert" style="display: none;">
+                <div class="sync-warning-text">
+                    <span class="sync-warning-dot" aria-hidden="true">!</span>
+                    <span id="sync-warning-message">クラウドに保存できていません（この端末には保存済み）</span>
+                </div>
+                <button type="button" id="sync-retry-btn" class="btn-sync-retry" onclick="retryCloudSyncManually()">今すぐ再同期</button>
+            </div>
 
             <!-- 単語ガチャ（山札シャッフル方式） -->
             <section class="card draw-section">

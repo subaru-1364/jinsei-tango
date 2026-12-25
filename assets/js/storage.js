@@ -556,6 +556,11 @@ function saveAllData(debounceCloud) {
     storeLocalData(now, true);
 
     if (currentUser && fbDb && cloudStateCache) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            updateSyncStatus("未同期（オフライン）", false);
+            updateSyncWarningBanner(true, "オフラインのため端末にのみ保存しました（ネット復帰で自動同期します）");
+            return;
+        }
         updateSyncStatus("同期中...", true);
         if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
         var delay = debounceCloud ? 180 : 0;
@@ -760,10 +765,58 @@ function pushLocalToCloud(clientTime) {
             localStorage.removeItem("kuji_pending_sync");
         }
         updateSyncStatus("同期済み", true);
+        updateSyncWarningBanner(false);
     }).catch(function(err) {
         console.error("Cloud save error:", err);
         updateSyncStatus("同期エラー", false);
+        updateSyncWarningBanner(true, "クラウドに保存できていません（この端末には保存済み）");
     });
+}
+
+function updateSyncWarningBanner(show, message) {
+    var banner = document.getElementById("sync-warning-banner");
+    var msgEl = document.getElementById("sync-warning-message");
+    var retryBtn = document.getElementById("sync-retry-btn");
+    if (!banner) return;
+
+    if (show) {
+        if (msgEl && message) {
+            msgEl.textContent = message;
+        }
+        if (retryBtn) {
+            retryBtn.disabled = false;
+            retryBtn.textContent = "今すぐ再同期";
+        }
+        banner.style.display = "flex";
+    } else {
+        banner.style.display = "none";
+    }
+}
+
+function retryCloudSyncManually() {
+    var retryBtn = document.getElementById("sync-retry-btn");
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        updateSyncWarningBanner(true, "インターネットに接続されていません。通信復帰後に再度お試しください（端末には保存済み）");
+        return;
+    }
+    if (!currentUser || !fbDb) {
+        updateSyncWarningBanner(true, "ログイン状態を確認できません。ページを再読み込みしてください（端末には保存済み）");
+        return;
+    }
+    if (retryBtn) {
+        retryBtn.disabled = true;
+        retryBtn.textContent = "同期中...";
+    }
+    if (!cloudStateCache) {
+        startCloudSync(currentUser);
+        return;
+    }
+    var localUpdatedAt = 0;
+    try {
+        localUpdatedAt = Number(localStorage.getItem("kuji_updated_at") || 0);
+    } catch (e) {}
+    updateSyncStatus("再同期中...", true);
+    pushLocalToCloud(localUpdatedAt || Date.now());
 }
 
 // オンライン復帰・PWAバックグラウンド復帰時に未同期データを自動再送信
@@ -800,6 +853,14 @@ function registerSyncLifecycleListeners() {
 
     window.addEventListener("online", function() {
         flushPendingCloudSync(false);
+    });
+    window.addEventListener("offline", function() {
+        try {
+            if (currentUser && localStorage.getItem("kuji_pending_sync") === "1") {
+                updateSyncStatus("未同期（オフライン）", false);
+                updateSyncWarningBanner(true, "オフラインのため端末にのみ保存されています（ネット復帰で自動同期します）");
+            }
+        } catch (e) {}
     });
     window.addEventListener("pageshow", function() {
         flushPendingCloudSync(false);
@@ -877,6 +938,7 @@ function clearLocalUserData() {
     if (typeof resetDrawDeck === "function") {
         resetDrawDeck();
     }
+    updateSyncWarningBanner(false);
     var searchInput = document.getElementById("search-input");
     if (searchInput) searchInput.value = "";
     var quickInput = document.getElementById("quick-add-input");
@@ -933,6 +995,7 @@ function handleUserLoggedOut(explicitLogout) {
     isPopupAuthInProgress = false;
     isInitialCloudLoading = false;
     clearAuthPending();
+    updateSyncWarningBanner(false);
 
     if (activeDbRef) {
         activeDbRef.off();
@@ -1245,6 +1308,7 @@ function startCloudSync(user) {
                 refreshUI();
             }
             updateSyncStatus("同期済み", true);
+            updateSyncWarningBanner(false);
         } else {
             cloudStateCache = { isV2: true, booksJson: {}, wordsJson: {}, lastClientUpdatedAt: 0 };
             if (hasLocalData && hasPendingLocal) {
@@ -1263,6 +1327,11 @@ function startCloudSync(user) {
         isInitialCloudLoading = false;
         if (wasInitialLoading) refreshUI();
         updateSyncStatus("設定確認", false);
+        try {
+            if (localStorage.getItem("kuji_pending_sync") === "1") {
+                updateSyncWarningBanner(true, "クラウドとの通信に失敗しました（この端末には保存済み）");
+            }
+        } catch (e) {}
     });
 }
 
